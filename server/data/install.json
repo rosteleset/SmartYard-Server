@@ -329,5 +329,8 @@
     ],
     "104": [
         "v104_custom_fields.sql"
+    ],
+    "105": [
+        "v105_domophones_ble.sql"
     ]
 }
