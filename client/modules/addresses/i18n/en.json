@@ -220,6 +220,7 @@
     "domophoneId": "#",
     "domophoneIdList": "#",
     "enabled": "Enabled",
+    "bleEnabled": "Enable BLE",
     "model": "Model",
     "url": "URL",
     "credentials": "Credentials",
