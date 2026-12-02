@@ -219,6 +219,8 @@
     "domophoneIdList": "#",
     "enabled": "Enabled",
     "bleEnabled": "Enable BLE",
+    "bleCloser": "Closer",
+    "bleFarther": "Farther",
     "model": "Model",
     "url": "URL",
     "credentials": "Credentials",
@@ -676,7 +678,8 @@
         "UNIQUE constraint failed: houses_cameras_houses.camera_id, houses_cameras_houses.address_house_id": "This camera is already added for this house",
         "ERROR: duplicate key value violates unique constraint \"houses_flats_login\"": "Login already registered",
         "UNIQUE constraint failed: houses_domophones.url": "Intercom with the same URL already exists",
-        "subscribersLimitExceeded": "Subscribers limit exceeded"
+        "subscribersLimitExceeded": "Subscribers limit exceeded",
+        "invalidBleConfig": "Invalid BLE settings for the selected model"
     },
     "methods": {
         "addresses": {

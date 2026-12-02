@@ -141,6 +141,51 @@ body.dark-mode .hr-text::after .hr-text-white::after .hr-text-pointer::after hr-
   width: 100% !important;
 }
 
+.domophone-ble-fields {
+  white-space: normal;
+}
+
+.ble-range-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 5rem;
+  align-items: center;
+  column-gap: .75rem;
+  padding: .375rem 0;
+}
+
+.ble-range-labels {
+  grid-column: 2;
+  grid-row: 2;
+  display: flex;
+  justify-content: space-between;
+}
+
+.ble-range-field label {
+  margin-bottom: 0;
+}
+
+.ble-range-field output {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (max-width: 991.98px) {
+  .ble-range-field {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .ble-range-labels {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+
+  .ble-range-field input {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
 .tform-borderless > tbody > tr:first-child > td {
   border-bottom: none !important;
 }
