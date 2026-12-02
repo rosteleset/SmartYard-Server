@@ -67,6 +67,7 @@
     "unCheckAll": "Uncheck all",
     "scrollToTop": "Scroll to top",
     "default": "By default",
+    "restoreDefaults": "Restore defaults",
     "withoutIcon": "Without icon",
     "2faFormTitle": "Authorization code",
     "2faCode": "Authorization code",
