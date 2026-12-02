@@ -69,17 +69,21 @@
                 const bleTab = configRow.attr("data-tab-index");
                 const bleTabItem = panel.closest(".card").find('.jsform-tab-link[data-tab-index="' + bleTab + '"]').parent();
 
-                const selectModel = () => {
-                    const model = modelSelect.val();
-                    const ble = this.meta.models[model]?.ble;
-                    const saved = model === domophone.model ? domophone.bleConfig : null;
+                const restoreDefaults = $("<button>", {
+                    type: "button", class: "btn btn-default btn-sm mt-2", text: i18n("restoreDefaults"),
+                }).insertAfter(panel);
+
+                const renderFields = saved => {
+                    const ble = this.meta.models[modelSelect.val()]?.ble;
                     const rows = Object.entries(ble?.fields || {}).map(([name, field]) =>
                         this.createBleField(prefix, name, field, saved?.[name] ?? field.default)
                     ).filter(Boolean);
-                    panel.empty().append(rows);
+                    panel.empty().removeClass("is-invalid").append(rows);
                     configRow.prop("hidden", rows.length === 0);
                     bleTabItem.toggle(!!ble);
                 };
+                const selectModel = () => renderFields(modelSelect.val() === domophone.model ? domophone.bleConfig : null);
+                restoreDefaults.on("click", () => renderFields());
                 modelSelect.on("change", selectModel);
                 selectModel();
                 panel.on("input change", "input.is-invalid", e => e.target.classList.remove("is-invalid"));

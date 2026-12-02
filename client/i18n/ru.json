@@ -68,6 +68,7 @@
     "unCheckAll": "Снять все",
     "scrollToTop": "Пролистать наверх",
     "default": "По умолчанию",
+    "restoreDefaults": "Восстановить значения по умолчанию",
     "withoutIcon": "Без значка",
     "2faFormTitle": "Код авторизации",
     "2faCode": "Код авторизации",
