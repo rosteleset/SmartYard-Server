@@ -45,6 +45,101 @@
         always(modules.addresses.domophones.route);
     },
 
+    showDomophoneForm: function (params, domophone = {}) {
+        let panel;
+        cardForm({
+            ...params,
+            fields: [...params.fields, {
+                id: "bleConfig",
+                type: "empty",
+                title: false,
+                tab: i18n("addresses.ble"),
+                validate: () => !panel.find("input:invalid").addClass("is-invalid").length,
+            }],
+            done: prefix => {
+                panel = $("#" + prefix + "bleConfig").addClass("domophone-ble-fields");
+                const modelSelect = $("#" + prefix + "model");
+                const masterRow = $("#" + prefix + "bleEnabled-container");
+                const secondaryTab = masterRow.attr("data-tab-index");
+                const bleTab = panel.closest("tr").attr("data-tab-index");
+                const tabs = panel.closest(".card").find(".jsform-tab-link");
+                const bleTabItem = tabs.filter('[data-tab-index="' + bleTab + '"]').parent();
+
+                const selectModel = () => {
+                    const model = modelSelect.val();
+                    const fields = this.meta.models[model]?.ble?.fields || {};
+                    const saved = model === domophone.model ? domophone.bleConfig : null;
+                    const rows = Object.entries(fields).map(([name, field]) =>
+                        this.createBleField(prefix, name, field, saved?.[name] ?? field.default)
+                    ).filter(Boolean);
+                    panel.empty().append(rows);
+                    bleTabItem.toggle(rows.length > 0);
+                    const tab = rows.length ? bleTab : secondaryTab;
+                    masterRow.attr("data-tab-index", tab).toggle(tab === tabs.filter(".text-bold").attr("data-tab-index"));
+                };
+                modelSelect.on("change", selectModel);
+                selectModel();
+                panel.on("input change", "input.is-invalid", e => e.target.classList.remove("is-invalid"));
+            },
+            callback: result => {
+                const inputs = panel.find("input").get();
+                if (inputs.length) {
+                    result.bleConfig = Object.fromEntries(inputs.map(input => [
+                        input.name, input.type === "checkbox" ? input.checked : input.valueAsNumber,
+                    ]));
+                } else {
+                    delete result.bleConfig;
+                }
+                params.callback(result);
+            },
+        });
+    },
+
+    createBleField: function (prefix, name, field, value) {
+        const id = prefix + "ble-" + name;
+        const title = field.label?.[lang._code] || field.label?.en || name;
+        const label = $("<label>", {for: id, text: title});
+        const input = $("<input>", {id, name});
+        if (field.type === "boolean") {
+            input.attr({type: "checkbox", class: "custom-control-input"}).prop("checked", value === true);
+            label.addClass("custom-control-label form-check-label");
+            return $('<div class="custom-control custom-checkbox mb-2">').append(input, label)[0];
+        }
+        if (field.type !== "integer") return null;
+
+        const range = field.control === "range";
+        const row = $("<div>", {class: range ? "ble-range-field" : "form-group"});
+        row.append(label.addClass("font-weight-normal"), input);
+        input.attr({type: range ? "range" : "number", min: field.min, max: field.max, step: field.step || 1});
+        input.val(Number.isFinite(value) ? value : "");
+        if (!range) {
+            input.addClass("form-control").prop("required", true);
+            if (field.unit) label.text(title + " (" + field.unit + ")");
+            if (field.min != null && field.max != null) {
+                input.attr("placeholder", field.min + " … " + field.max);
+            }
+            return row[0];
+        }
+
+        input.addClass("custom-range").attr("dir", field.reverse ? "rtl" : null);
+        const output = $("<output>", {for: id}).appendTo(row);
+        const updateValue = () => {
+            const text = field.unit ? input.val() + " " + field.unit : input.val();
+            output.text(text);
+            input.attr("aria-valuetext", text);
+        };
+        input.on("input change", updateValue);
+        updateValue();
+        if (field.endLabels?.length) {
+            const labels = $("<div>", {id: id + "-labels", class: "ble-range-labels small text-muted"}).appendTo(row);
+            for (const key of field.endLabels) {
+                $("<span>").text(i18n("addresses." + key)).appendTo(labels);
+            }
+            input.attr("aria-describedby", id + "-labels");
+        }
+        return row[0];
+    },
+
     addDomophone: function () {
         let models = [];
         let servers = [];
@@ -83,7 +178,7 @@
 
         let t = buildTreeFromPaths(modules.addresses.domophones.meta.tree);
 
-        cardForm({
+        modules.addresses.domophones.showDomophoneForm({
             title: i18n("addresses.addDomophone"),
             footer: true,
             borderless: true,
@@ -312,7 +407,7 @@
         let t = buildTreeFromPaths(modules.addresses.domophones.meta.tree);
 
         if (domophone) {
-            cardForm({
+            modules.addresses.domophones.showDomophoneForm({
                 title: i18n("addresses.editDomophone"),
                 footer: true,
                 borderless: true,
@@ -523,7 +618,7 @@
                         modules.addresses.domophones.doModifyDomophone(result, params);
                     }
                 },
-            });
+            }, domophone);
         } else {
             error(i18n("addresses.domophoneNotFound"));
         }

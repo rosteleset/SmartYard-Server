@@ -319,11 +319,12 @@
              * @param $concierge
              * @param $sos
              * @param $tree
+             * @param $bleConfig
              *
              * @return false|integer
              */
 
-            abstract public function addDomophone($enabled, $model, $server, $url, $credentials, $dtmf, $nat, $comments, $name, $display, $video, $monitoring, $bleEnabled, $ext, $concierge, $sos, $tree = '');
+            abstract public function addDomophone($enabled, $model, $server, $url, $credentials, $dtmf, $nat, $comments, $name, $display, $video, $monitoring, $bleEnabled, $ext, $concierge, $sos, $tree = '', $bleConfig = null);
 
             /**
              * @param $domophoneId
@@ -346,11 +347,12 @@
              * @param $concierge
              * @param $sos
              * @param $tree
+             * @param $bleConfig
              *
              * @return boolean
              */
 
-            abstract public function modifyDomophone($domophoneId, $enabled, $model, $server, $url, $credentials, $dtmf, $firstTime, $nat, $locksAreOpen, $comments, $name, $display, $video, $monitoring, $bleEnabled, $ext, $concierge, $sos, $tree = '');
+            abstract public function modifyDomophone($domophoneId, $enabled, $model, $server, $url, $credentials, $dtmf, $firstTime, $nat, $locksAreOpen, $comments, $name, $display, $video, $monitoring, $bleEnabled, $ext, $concierge, $sos, $tree = '', $bleConfig = null);
 
             /**
              * @param $domophoneId
