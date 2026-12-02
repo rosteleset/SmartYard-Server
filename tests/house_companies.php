@@ -83,7 +83,8 @@ CREATE TABLE houses_domophones (
     credentials text, dtmf text, first_time integer, nat integer, locks_are_open integer,
     comments text, name text, ip text, sub_id text, display text, video text,
     monitoring integer, ext text, concierge integer, sos integer, tree text,
-    ble_enabled integer NOT NULL DEFAULT 0
+    ble_enabled integer NOT NULL DEFAULT 0,
+    ble_config jsonb NOT NULL DEFAULT '{}'::jsonb
 );
 INSERT INTO houses_domophones (house_domophone_id, enabled) VALUES (101, 1), (102, 1);
 CREATE TABLE houses_entrances (house_entrance_id integer, house_domophone_id integer);

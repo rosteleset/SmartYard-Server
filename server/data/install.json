@@ -332,5 +332,8 @@
     ],
     "105": [
         "v105_domophones_ble.sql"
+    ],
+    "106": [
+        "v106_domophones_ble_config.sql"
     ]
 }

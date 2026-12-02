@@ -23,6 +23,7 @@
      * @apiBody {String} video
      * @apiBody {Boolean} monitoring
      * @apiBody {Boolean} bleEnabled
+     * @apiBody {Object} [bleConfig]
      * @apiBody {Object} ext
      * @apiBody {String} concierge
      * @apiBody {String} sos
@@ -57,6 +58,7 @@
      * @apiBody {String} video
      * @apiBody {Boolean} monitoring
      * @apiBody {Boolean} bleEnabled
+     * @apiBody {Object} [bleConfig]
      * @apiBody {Object} ext
      * @apiBody {String} concierge
      * @apiBody {String} sos
@@ -98,7 +100,7 @@
             public static function POST($params) {
                 $households = loadBackend("households");
 
-                $domophoneId = $households->addDomophone($params["enabled"], $params["model"], $params["server"], $params["url"], $params["credentials"], $params["dtmf"], $params["nat"], $params["comments"], $params["name"], $params["display"], $params["video"], $params["monitoring"], $params["bleEnabled"], $params["ext"], $params["concierge"], $params["sos"], @$params["tree"]);
+                $domophoneId = $households->addDomophone($params["enabled"], $params["model"], $params["server"], $params["url"], $params["credentials"], $params["dtmf"], $params["nat"], $params["comments"], $params["name"], $params["display"], $params["video"], $params["monitoring"], $params["bleEnabled"], $params["ext"], $params["concierge"], $params["sos"], @$params["tree"], $params["bleConfig"] ?? null);
 
                 return api::ANSWER($domophoneId, ($domophoneId !== false) ? "domophoneId" : false);
             }
@@ -106,7 +108,7 @@
             public static function PUT($params) {
                 $households = loadBackend("households");
 
-                $success = $households->modifyDomophone($params["_id"], $params["enabled"], $params["model"], $params["server"], $params["url"], $params["credentials"], $params["dtmf"], $params["firstTime"], $params["nat"], $params["locksAreOpen"], $params["comments"], $params["name"], $params["display"], $params["video"], $params["monitoring"], $params["bleEnabled"], $params["ext"], $params["concierge"], $params["sos"], @$params["tree"]);
+                $success = $households->modifyDomophone($params["_id"], $params["enabled"], $params["model"], $params["server"], $params["url"], $params["credentials"], $params["dtmf"], $params["firstTime"], $params["nat"], $params["locksAreOpen"], $params["comments"], $params["name"], $params["display"], $params["video"], $params["monitoring"], $params["bleEnabled"], $params["ext"], $params["concierge"], $params["sos"], @$params["tree"], $params["bleConfig"] ?? null);
 
                 return api::ANSWER($success);
             }

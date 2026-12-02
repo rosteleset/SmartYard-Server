@@ -1213,6 +1213,7 @@
                     "video" => "video",
                     "monitoring" => "monitoring",
                     "ble_enabled" => "bleEnabled",
+                    "ble_config" => "bleConfig",
                     "ext" => "ext",
                     "concierge" => "concierge",
                     "sos" => "sos",
@@ -1305,6 +1306,7 @@
                 $domophones = $this->db->get($q, $p, $r);
 
                 foreach ($domophones as $key => $domophone) {
+                    $domophones[$key]["bleConfig"] = json_decode($domophone["bleConfig"]);
                     $domophones[$key]["ext"] = $domophone["ext"] ? json_decode($domophone["ext"]) : "";
                 }
 
@@ -1334,11 +1336,43 @@
                 return $domophones;
             }
 
+            private function validBleConfig($config, array $fields): bool {
+                if ($config === null || $config === []) {
+                    return true;
+                }
+
+                if (!is_array($config) || count($config) !== count($fields)) {
+                    return false;
+                }
+
+                foreach ($fields as $key => $field) {
+                    $value = $config[$key] ?? null;
+
+                    switch ($field['type']) {
+                        case 'boolean':
+                            if (!is_bool($value)) {
+                                return false;
+                            }
+                            break;
+                        case 'integer':
+                            if (!is_int($value) || (isset($field['min']) && $value < $field['min'])
+                                || (isset($field['max']) && $value > $field['max'])
+                                || ($value - ($field['min'] ?? 0)) % ($field['step'] ?? 1) !== 0) {
+                                return false;
+                            }
+                            break;
+                        default:
+                            return false;
+                    }
+                }
+                return true;
+            }
+
             /**
              * @inheritDoc
              */
 
-            public function addDomophone($enabled, $model, $server, $url,  $credentials, $dtmf, $nat, $comments, $name, $display, $video, $monitoring, $bleEnabled, $ext, $concierge, $sos, $tree = '') {
+            public function addDomophone($enabled, $model, $server, $url,  $credentials, $dtmf, $nat, $comments, $name, $display, $video, $monitoring, $bleEnabled, $ext, $concierge, $sos, $tree = '', $bleConfig = null) {
                 if (!$model) {
                     setLastError("moModel");
                     return false;
@@ -1354,6 +1388,11 @@
 
                 if (!trim($server)) {
                     setLastError("noServer");
+                    return false;
+                }
+
+                if (!$this->validBleConfig($bleConfig, $models[$model]['ble']['fields'] ?? [])) {
+                    setLastError("invalidBleConfig");
                     return false;
                 }
 
@@ -1390,7 +1429,7 @@
                 }
                 $display = trim(implode("\n", $t));
 
-                $domophoneId = $this->db->insert("insert into houses_domophones (enabled, model, server, url, credentials, dtmf, nat, comments, name, display, video, monitoring, ble_enabled, ext, concierge, sos, tree) values (:enabled, :model, :server, :url, :credentials, :dtmf, :nat, :comments, :name, :display, :video, :monitoring, :ble_enabled, :ext, :concierge, :sos, :tree)", [
+                $domophoneId = $this->db->insert("insert into houses_domophones (enabled, model, server, url, credentials, dtmf, nat, comments, name, display, video, monitoring, ble_enabled, ble_config, ext, concierge, sos, tree) values (:enabled, :model, :server, :url, :credentials, :dtmf, :nat, :comments, :name, :display, :video, :monitoring, :ble_enabled, :ble_config, :ext, :concierge, :sos, :tree)", [
                     "enabled" => (int)$enabled,
                     "model" => $model,
                     "server" => $server,
@@ -1404,6 +1443,7 @@
                     "video" => $video,
                     "monitoring" => $monitoring,
                     "ble_enabled" => (int)$bleEnabled,
+                    "ble_config" => json_encode((object)$bleConfig),
                     "ext" => json_encode($ext),
                     "concierge" => $concierge ?: null,
                     "sos" => $sos ?: null,
@@ -1427,7 +1467,7 @@
              * @inheritDoc
              */
 
-            public function modifyDomophone($domophoneId, $enabled, $model, $server, $url, $credentials, $dtmf, $firstTime, $nat, $locksAreOpen, $comments, $name, $display, $video, $monitoring, $bleEnabled, $ext, $concierge, $sos, $tree = '') {
+            public function modifyDomophone($domophoneId, $enabled, $model, $server, $url, $credentials, $dtmf, $firstTime, $nat, $locksAreOpen, $comments, $name, $display, $video, $monitoring, $bleEnabled, $ext, $concierge, $sos, $tree = '', $bleConfig = null) {
                 if (!checkInt($domophoneId)) {
                     setLastError("noId");
                     return false;
@@ -1448,6 +1488,11 @@
 
                 if (!@$models[$model]) {
                     setLastError("modelUnknown");
+                    return false;
+                }
+
+                if (!$this->validBleConfig($bleConfig, $models[$model]['ble']['fields'] ?? [])) {
+                    setLastError("invalidBleConfig");
                     return false;
                 }
 
@@ -1495,7 +1540,7 @@
                 }
                 $display = trim(implode("\n", $t));
 
-                $r = $this->db->modify("update houses_domophones set enabled = :enabled, model = :model, server = :server, url = :url, credentials = :credentials, dtmf = :dtmf, first_time = :first_time, nat = :nat, locks_are_open = :locks_are_open, comments = :comments, name = :name, display = :display, video = :video, monitoring = :monitoring, ble_enabled = :ble_enabled, ext = :ext, concierge = :concierge, sos = :sos, tree = :tree where house_domophone_id = $domophoneId", [
+                $r = $this->db->modify("update houses_domophones set enabled = :enabled, model = :model, server = :server, url = :url, credentials = :credentials, dtmf = :dtmf, first_time = :first_time, nat = :nat, locks_are_open = :locks_are_open, comments = :comments, name = :name, display = :display, video = :video, monitoring = :monitoring, ble_enabled = :ble_enabled, ble_config = coalesce(cast(:ble_config as jsonb), case when model = :config_model then ble_config else '{}'::jsonb end), ext = :ext, concierge = :concierge, sos = :sos, tree = :tree where house_domophone_id = $domophoneId", [
                     "enabled" => (int)$enabled,
                     "model" => $model,
                     "server" => $server,
@@ -1511,6 +1556,8 @@
                     "video" => $video,
                     "monitoring" => $monitoring,
                     "ble_enabled" => (int)$bleEnabled,
+                    "ble_config" => $bleConfig === null ? null : json_encode((object)$bleConfig),
+                    "config_model" => $model,
                     "ext" => json_encode($ext),
                     "concierge" => $concierge ?: null,
                     "sos" => $sos ?: null,
@@ -1619,6 +1666,7 @@
                     "video" => "video",
                     "monitoring" => "monitoring",
                     "ble_enabled" => "bleEnabled",
+                    "ble_config" => "bleConfig",
                     "ext" => "ext",
                     "concierge" => "concierge",
                     "sos" => "sos",
@@ -1641,6 +1689,7 @@
                     }
 
                     $domophone["json"] = json_decode(file_get_contents(__DIR__ . "/../../../hw/ip/domophone/models/" . $domophone["model"]), true);
+                    $domophone["bleConfig"] = json_decode($domophone["bleConfig"]);
                     $domophone["ext"] = $domophone["ext"] ? json_decode($domophone["ext"]) : null;
                 }
 

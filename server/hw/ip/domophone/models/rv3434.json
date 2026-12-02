@@ -17,5 +17,77 @@
         "km100-7.5",
         "kmd-100s",
         "kmg-100"
-    ]
+    ],
+    "ble": {
+        "fields": {
+            "tagProximity": {
+                "type": "boolean",
+                "label": {
+                    "ru": "Открытие при приближении с брелоком",
+                    "en": "Open when approaching with a key fob"
+                },
+                "default": false
+            },
+            "tagButton": {
+                "type": "boolean",
+                "label": {
+                    "ru": "Открытие кнопкой брелока",
+                    "en": "Open with the key fob button"
+                },
+                "default": true
+            },
+            "appProximity": {
+                "type": "boolean",
+                "label": {
+                    "ru": "Открытие при приближении с телефоном",
+                    "en": "Open when approaching with a phone"
+                },
+                "default": false
+            },
+            "appButton": {
+                "type": "boolean",
+                "label": {
+                    "ru": "Открытие кнопкой в приложении",
+                    "en": "Open with the app button"
+                },
+                "default": false
+            },
+            "proximityRssi": {
+                "type": "integer",
+                "control": "range",
+                "reverse": true,
+                "endLabels": [
+                    "bleCloser",
+                    "bleFarther"
+                ],
+                "label": {
+                    "ru": "Дистанция открытия при приближении",
+                    "en": "Opening distance on approach"
+                },
+                "unit": "dBm",
+                "min": -116,
+                "max": -36,
+                "step": 1,
+                "default": -76
+            },
+            "buttonRssi": {
+                "type": "integer",
+                "control": "range",
+                "reverse": true,
+                "endLabels": [
+                    "bleCloser",
+                    "bleFarther"
+                ],
+                "label": {
+                    "ru": "Дистанция открытия по кнопке",
+                    "en": "Opening distance for button presses"
+                },
+                "unit": "dBm",
+                "min": -116,
+                "max": -36,
+                "step": 1,
+                "default": -116
+            }
+        }
+    }
 }
