@@ -50,6 +50,12 @@
         cardForm({
             ...params,
             fields: [...params.fields, {
+                id: "bleEnabled",
+                type: "yesno",
+                title: i18n("addresses.bleEnabled"),
+                value: domophone.bleEnabled ?? "0",
+                tab: i18n("addresses.ble"),
+            }, {
                 id: "bleConfig",
                 type: "empty",
                 title: false,
@@ -59,29 +65,27 @@
             done: prefix => {
                 panel = $("#" + prefix + "bleConfig").addClass("domophone-ble-fields");
                 const modelSelect = $("#" + prefix + "model");
-                const masterRow = $("#" + prefix + "bleEnabled-container");
-                const secondaryTab = masterRow.attr("data-tab-index");
-                const bleTab = panel.closest("tr").attr("data-tab-index");
-                const tabs = panel.closest(".card").find(".jsform-tab-link");
-                const bleTabItem = tabs.filter('[data-tab-index="' + bleTab + '"]').parent();
+                const configRow = panel.closest("tr");
+                const bleTab = configRow.attr("data-tab-index");
+                const bleTabItem = panel.closest(".card").find('.jsform-tab-link[data-tab-index="' + bleTab + '"]').parent();
 
                 const selectModel = () => {
                     const model = modelSelect.val();
-                    const fields = this.meta.models[model]?.ble?.fields || {};
+                    const ble = this.meta.models[model]?.ble;
                     const saved = model === domophone.model ? domophone.bleConfig : null;
-                    const rows = Object.entries(fields).map(([name, field]) =>
+                    const rows = Object.entries(ble?.fields || {}).map(([name, field]) =>
                         this.createBleField(prefix, name, field, saved?.[name] ?? field.default)
                     ).filter(Boolean);
                     panel.empty().append(rows);
-                    bleTabItem.toggle(rows.length > 0);
-                    const tab = rows.length ? bleTab : secondaryTab;
-                    masterRow.attr("data-tab-index", tab).toggle(tab === tabs.filter(".text-bold").attr("data-tab-index"));
+                    configRow.prop("hidden", rows.length === 0);
+                    bleTabItem.toggle(!!ble);
                 };
                 modelSelect.on("change", selectModel);
                 selectModel();
                 panel.on("input change", "input.is-invalid", e => e.target.classList.remove("is-invalid"));
             },
             callback: result => {
+                if (!this.meta.models[result.model]?.ble) result.bleEnabled = "0";
                 const inputs = panel.find("input").get();
                 if (inputs.length) {
                     result.bleConfig = Object.fromEntries(inputs.map(input => [
@@ -271,13 +275,6 @@
                     id: "nat",
                     type: "yesno",
                     title: i18n("addresses.nat"),
-                    value: "0",
-                    tab: i18n("addresses.secondary"),
-                },
-                {
-                    id: "bleEnabled",
-                    type: "yesno",
-                    title: i18n("addresses.bleEnabled"),
                     value: "0",
                     tab: i18n("addresses.secondary"),
                 },
@@ -515,13 +512,6 @@
                         type: "yesno",
                         title: i18n("addresses.nat"),
                         value: domophone.nat,
-                        tab: i18n("addresses.secondary"),
-                    },
-                    {
-                        id: "bleEnabled",
-                        type: "yesno",
-                        title: i18n("addresses.bleEnabled"),
-                        value: domophone.bleEnabled,
                         tab: i18n("addresses.secondary"),
                     },
                     {
