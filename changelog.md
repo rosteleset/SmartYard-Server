@@ -30,6 +30,7 @@
 + added SesamePortal auth backend support for Sesame DVR and Flussonic playback
 - prevented flat updates from clearing the flat number
 + added configurable rate limits for mobile verification via SMS and flash calls
+- parameterized database queries for event details, ticket journals and intercom lookups
 ```
 
 ## v1.3.0

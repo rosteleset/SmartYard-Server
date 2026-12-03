@@ -1260,7 +1260,8 @@
                         break;
 
                     case "subId":
-                        $q = "select * from houses_domophones where sub_id = '$query'";
+                        $q = "select * from houses_domophones where sub_id = :sub_id";
+                        $p = ["sub_id" => (string)$query];
                         break;
 
                     case "subscriber":

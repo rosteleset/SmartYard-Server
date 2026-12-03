@@ -1424,11 +1424,12 @@
              */
 
             public function journalGet($issueId, $limit = false) {
+                $query = "select * from default.ttlog where issue = {issue_id:String} order by date";
                 if ($limit) {
-                    $journal = $this->clickhouse->select("select * from default.ttlog where issue='$issueId' order by date limit $limit");
-                } else {
-                    $journal = $this->clickhouse->select("select * from default.ttlog where issue='$issueId' order by date");
+                    $query .= " limit " . (int)$limit;
                 }
+
+                $journal = $this->clickhouse->select($query, params: ['issue_id' => $issueId]);
 
                 if ($journal) {
                     foreach ($journal as &$record) {

@@ -45,12 +45,19 @@
             return $this->select($query, $outputFormat);
         }
 
-        public function select($query, $outputFormat = 'FORMAT JSON') {
+        public function select($query, $outputFormat = 'FORMAT JSON', array $params = []) {
             $curl = curl_init();
             $headers = [];
             $queryParams = [
                 'database' => $this->database,
             ];
+
+            foreach ($params as $name => $value) {
+                // ClickHouse parses escaped parameter values after URL decoding
+                $queryParams['param_' . $name] = is_string($value)
+                    ? strtr($value, ["\\" => "\\\\", "\0" => "\\0", "\t" => "\\t", "\n" => "\\n", "\r" => "\\r"])
+                    : $value;
+            }
 
             curl_setopt($curl, CURLOPT_HTTPHEADER, [
                 'Content-Type: text/plain; charset=UTF-8',

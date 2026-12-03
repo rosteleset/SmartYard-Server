@@ -702,6 +702,10 @@
              */
 
             public function getEventDetails(string $uuid) {
+                if (preg_match('/\A[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/i', $uuid) !== 1) {
+                    return false;
+                }
+
                 $query = "
                     select
                         date,
@@ -720,10 +724,10 @@
                     from
                         plog
                     where
-                        event_uuid = '$uuid'
+                        event_uuid = {event_uuid:UUID}
                 ";
 
-                return $this->clickhouse->select($query)[0];
+                return $this->clickhouse->select($query, params: ['event_uuid' => $uuid])[0] ?? false;
             }
 
             private function getDomophoneId(?string $ip, ?string $sub_id = null): ?int {
