@@ -377,7 +377,10 @@
             $module = $m[2];
             $method = $m[3];
             $param = $m[4];
-            require_once __DIR__ . "/mobile/{$module}/{$method}.php";
+
+            if (is_file(__DIR__ . "/mobile/$module/$method.php")) {
+                require_once __DIR__ . "/mobile/$module/$method.php";
+            }
         }
     }
 

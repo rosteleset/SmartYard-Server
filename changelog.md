@@ -31,6 +31,8 @@
 - prevented flat updates from clearing the flat number
 + added configurable rate limits for mobile verification via SMS and flash calls
 - parameterized database queries for event details, ticket journals and intercom lookups
+! moved the event details endpoint from /mobile/address/plogInfo to /internal/frs/plogInfo
+- fixed mobile GET requests to unknown endpoints returning 500 instead of 404
 ```
 
 ## v1.3.0
