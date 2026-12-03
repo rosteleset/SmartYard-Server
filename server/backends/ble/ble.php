@@ -6,7 +6,7 @@ use backends\backend;
 use Exception;
 
 /**
- * Base backend for managing BLE keys.
+ * Base backend for managing BLE access and keys.
  */
 abstract class ble extends backend
 {
@@ -32,6 +32,14 @@ abstract class ble extends backend
     {
         return $this->getKeys($subscriberId);
     }
+
+    /**
+     * Returns whether the intercom's saved settings allow mobile BLE access.
+     *
+     * @param array $intercom Intercom returned by the households backend.
+     * @return bool True if mobile BLE access is allowed.
+     */
+    abstract public function allowsMobileAccess(array $intercom): bool;
 
     /**
      * Deletes the subscriber's BLE key. Missing keys are ignored.
