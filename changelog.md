@@ -33,6 +33,7 @@
 - parameterized database queries for event details, ticket journals and intercom lookups
 ! moved the event details endpoint from /mobile/address/plogInfo to /internal/frs/plogInfo
 - fixed mobile GET requests to unknown endpoints returning 500 instead of 404
+- fixed mobile confirmation ignoring the self-registration setting when creating subscribers
 ```
 
 ## v1.3.0
