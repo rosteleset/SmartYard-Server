@@ -29,7 +29,7 @@
 - `apply_to` — к какой сущности относится поле, например `flat`;
 - `catalog` — условная группа или источник поля, например `billing`;
 - `type` — логический тип поля, например `text`, `select`, `button`;
-- `field` — машинное имя поля;
+- `field` — машинное имя поля, уникальное в пределах типа сущности `apply_to`;
 - `field_display` — заголовок поля или i18n-ключ;
 - `field_description` — описание поля или i18n-ключ;
 - `editor` — тип редактора в форме, например `text`, `area`, `json`, `yesno`, `noyes`;
@@ -294,17 +294,20 @@ UI отправит значения в `PUT /frontend/houses/customFields/flat`
 Сейчас через этот механизм автоматически поддерживаются поля:
 
 - `agreement`;
-- `addressText`.
+- `addressText`;
+- `services` для подключённых услуг квартиры. Импорт адресов создаёт отдельное определение
+  `services` для услуг дома. Оба метода сохраняют настройки существующих полей `services`.
 
 При sync billing:
 
 - backend может создать отсутствующие определения полей в `custom_fields`;
-- нормализует их настройки, если это billing-поля;
+- нормализует настройки `agreement` и `addressText`, если они принадлежат каталогу `billing`;
 - записывает значения в `custom_fields_values`.
 
 Для этих полей используются i18n-ключи:
 
 - `addresses.customFields.billing.tab`
+- `addresses.customFields.services.flat` и `addresses.customFields.services.house`
 - `addresses.customFields.billing.agreement.fieldDisplay`
 - `addresses.customFields.billing.agreement.fieldDescription`
 - `addresses.customFields.billing.addressText.fieldDisplay`

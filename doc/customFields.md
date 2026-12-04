@@ -29,7 +29,7 @@ Main columns:
 - `apply_to` - which entity the field belongs to, for example `flat`
 - `catalog` - a logical group or source of the field, for example `billing`
 - `type` - logical field type, for example `text`, `select`, `button`
-- `field` - machine field name
+- `field` - machine field name, unique within each `apply_to` entity type
 - `field_display` - field label or i18n key
 - `field_description` - field description or i18n key
 - `editor` - form editor type, for example `text`, `area`, `json`, `yesno`, `noyes`
@@ -296,16 +296,19 @@ At the moment this mechanism automatically supports:
 
 - `agreement`
 - `addressText`
+- `services` for the flat's connected services. The address import creates a separate `services`
+  definition for the house. Both methods preserve existing `services` definitions.
 
 During billing sync:
 
 - the backend can create missing field definitions in `custom_fields`
-- it normalizes their settings if these are billing fields
+- it normalizes the settings of billing-owned `agreement` and `addressText` definitions
 - it writes values to `custom_fields_values`
 
-These fields use the following i18n keys:
+The billing fields use the following i18n keys:
 
 - `addresses.customFields.billing.tab`
+- `addresses.customFields.services.flat` and `addresses.customFields.services.house`
 - `addresses.customFields.billing.agreement.fieldDisplay`
 - `addresses.customFields.billing.agreement.fieldDescription`
 - `addresses.customFields.billing.addressText.fieldDisplay`

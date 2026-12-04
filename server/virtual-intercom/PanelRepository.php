@@ -25,30 +25,31 @@ final class PanelRepository
         $q = $this->db->prepare("INSERT INTO custom_fields
             (apply_to, catalog, type, field, field_display, editor, \"add\", modify)
             VALUES ('entrance', 'virtualIntercom', 'text', :field, :display, 'text', 0, 0)
-            ON CONFLICT (field) DO NOTHING");
-        $check = $this->db->prepare('SELECT apply_to FROM custom_fields WHERE field = :field');
+            ON CONFLICT DO NOTHING");
+        // v99 also calls this on databases with the older unique index on field alone.
+        $check = $this->db->prepare('SELECT 1 FROM custom_fields WHERE apply_to = :apply_to AND field = :field');
         foreach ([self::SETTINGS => 'Виртуальный домофон: настройки', self::SLUG => 'Виртуальный домофон: ссылка'] as $field => $display) {
             $q->execute(['field' => $field, 'display' => $display]);
-            $check->execute(['field' => $field]);
-            if ($check->fetchColumn() !== 'entrance') throw new \RuntimeException('Virtual intercom custom field name is already in use');
+            $check->execute(['apply_to' => 'entrance', 'field' => $field]);
+            if (!$check->fetchColumn()) throw new \RuntimeException('Virtual intercom custom field name is already in use');
         }
         // Public apartment names are edited by the native apartment form.
         $q = $this->db->prepare("INSERT INTO custom_fields
             (apply_to, catalog, type, field, field_display, field_description, editor, regex, \"add\", modify, tab)
             VALUES ('flat', 'virtualIntercom', 'text', :field, 'addresses.virtualIntercomFlatName',
                 'addresses.virtualIntercomFlatNameHint', 'text', '^.{0,120}$', 1, 1, 'addresses.virtualIntercom')
-            ON CONFLICT (field) DO NOTHING");
+            ON CONFLICT DO NOTHING");
         $q->execute(['field' => self::FLAT_NAME]);
-        $check->execute(['field' => self::FLAT_NAME]);
-        if ($check->fetchColumn() !== 'flat') throw new \RuntimeException('Virtual intercom apartment name field is already in use');
+        $check->execute(['apply_to' => 'flat', 'field' => self::FLAT_NAME]);
+        if (!$check->fetchColumn()) throw new \RuntimeException('Virtual intercom apartment name field is already in use');
         $q = $this->db->prepare("INSERT INTO custom_fields
             (apply_to, catalog, type, field, field_display, field_description, editor, \"add\", modify, tab)
             VALUES ('flat', 'virtualIntercom', 'text', :field, 'addresses.virtualIntercomFlatCalls',
                 'addresses.virtualIntercomFlatCallsHint', 'noyes', 1, 1, 'addresses.virtualIntercom')
-            ON CONFLICT (field) DO NOTHING");
+            ON CONFLICT DO NOTHING");
         $q->execute(['field' => self::FLAT_CALLS]);
-        $check->execute(['field' => self::FLAT_CALLS]);
-        if ($check->fetchColumn() !== 'flat') throw new \RuntimeException('Virtual intercom apartment permission field is already in use');
+        $check->execute(['apply_to' => 'flat', 'field' => self::FLAT_CALLS]);
+        if (!$check->fetchColumn()) throw new \RuntimeException('Virtual intercom apartment permission field is already in use');
     }
 
     public function flatCallsEnabled(int $flatId): bool

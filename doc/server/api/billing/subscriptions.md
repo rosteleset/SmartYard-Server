@@ -25,6 +25,7 @@ These standard properties retain their dedicated behavior:
 - `isActive`: `true`/`1` sets `autoBlock = 0`; `false`/`0` sets `autoBlock = 1`.
 - `subscriberID`, `buildingUUID`, `flatNumber`: identify the flat; existing contract synchronization is preserved.
 - `agreement`, `addressText`: existing billing custom fields, with automatic creation of their definitions.
+- `services` holds comma-separated connected service codes. RBT creates its flat text definition on first use and preserves any existing settings. House services have a separate definition.
 - `login`, `password`: update flat credentials.
 - `phones`: import subscriber phone links.
 
@@ -56,8 +57,8 @@ For example, if `branch` is a configured select field with options `1` and `2`:
   Button fields do not accept stored values.
 - Standard property names listed above are reserved, even if a custom field has the same name.
 
-`isActive` can be omitted when an item supplies a non-empty `phones` list or at least
-one configured additional custom field. This leaves `autoBlock` unchanged:
+`isActive` can be omitted when an item supplies `services`, a non-empty `phones` list or at
+least one configured additional custom field. The flat keeps its current `autoBlock` value.
 
 ```json
 {"subscribers": [{"subscriberID": 1234, "branch": 1}]}

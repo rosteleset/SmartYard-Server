@@ -18,7 +18,8 @@ $db->exec("INSERT INTO houses_flats VALUES (10, '100')");
 $db->exec('CREATE TABLE houses_entrances_flats (house_entrance_id INTEGER, house_flat_id INTEGER, apartment INTEGER)');
 $db->exec('INSERT INTO houses_entrances_flats VALUES (20, 10, 100), (21, 10, 100)');
 $db->exec('CREATE TABLE custom_fields_values (custom_fields_value_id INTEGER PRIMARY KEY, apply_to TEXT, id INTEGER, field TEXT, value TEXT, UNIQUE(apply_to, id, field))');
-$db->exec('CREATE TABLE custom_fields (custom_field_id INTEGER PRIMARY KEY, apply_to TEXT, catalog TEXT, type TEXT, field TEXT UNIQUE, field_display TEXT, field_description TEXT, editor TEXT, regex TEXT, "add" INTEGER, modify INTEGER, tab TEXT)');
+$db->exec('CREATE TABLE custom_fields (custom_field_id INTEGER PRIMARY KEY, apply_to TEXT, catalog TEXT, type TEXT, field TEXT, field_display TEXT, field_description TEXT, editor TEXT, regex TEXT, "add" INTEGER, modify INTEGER, tab TEXT)');
+$db->exec('CREATE UNIQUE INDEX custom_fields_name ON custom_fields (field)');
 $db->exec('CREATE TABLE custom_fields_options (custom_field_id INTEGER)');
 $db->exec("INSERT INTO custom_fields (apply_to, field) VALUES ('entrance', 'unrelated'), ('flat', 'other-flat')");
 $db->exec("INSERT INTO custom_fields_values (apply_to, id, field, value) VALUES ('entrance', 20, 'unrelated', 'keep'), ('flat', 20, 'virtualIntercom', 'keep-flat')");
@@ -27,13 +28,20 @@ require_once __DIR__ . '/../../server/data/install.php';
 $db->exec("CREATE TABLE core_vars (var_name TEXT, var_value TEXT)");
 $db->exec("INSERT INTO core_vars VALUES ('dbVersion', '98')");
 $config = ['db' => ['dsn' => 'pgsql:fixture']]; $version = 98;
-ob_start(); initDB(); ob_end_clean();
+// The SQLite fixture contains the tables needed by v99 and v104 only.
+$versions = array_keys(json_decode(file_get_contents(__DIR__ . '/../../server/data/install.json'), true));
+$skipExcept = static fn($version) => implode(',', array_diff($versions, [$version]));
+ob_start(); initDB($skipExcept(99)); ob_end_clean();
 check($db->query("SELECT var_value FROM core_vars WHERE var_name = 'dbVersion'")->fetchColumn() === '99', 'Normal update skipped the feature');
 check($db->query("SELECT COUNT(*) FROM custom_fields WHERE catalog = 'virtualIntercom'")->fetchColumn() == 4, 'Fields missing before the first panel');
-ob_start(); initDB(); ob_end_clean();
-check($db->query("SELECT COUNT(*) FROM custom_fields WHERE catalog = 'virtualIntercom'")->fetchColumn() == 4, 'Repeated update duplicated fields');
-echo "PASS automatic v99 update, fields available before first panel and repeated update\n";
+$version = 99;
+ob_start(); initDB($skipExcept(104)); ob_end_clean();
+check($db->query("SELECT var_value FROM core_vars WHERE var_name = 'dbVersion'")->fetchColumn() === '104', 'Scoped index migration skipped');
+$db->exec("INSERT INTO custom_fields (apply_to, field) VALUES ('entrance', 'virtualIntercomName')");
 $repo = new \VirtualIntercom\PanelRepository($db);
+$repo->registerFields();
+check($db->query("SELECT COUNT(*) FROM custom_fields WHERE catalog = 'virtualIntercom'")->fetchColumn() == 4, 'Repeated update duplicated fields');
+echo "PASS automatic v99 update and repeated registration under the scoped index\n";
 $houses = new class {
     public $fixture;
     public bool $physicalEnabled = true;
@@ -92,7 +100,7 @@ $db->exec('INSERT INTO houses_entrances_flats VALUES (20, 11, 101)');
 check(array_column($s->metadata($slug)['flats'], 'id') === [10, 11], 'New entrance apartment requires a separate allowlist');
 check($repo->byEntrance(20)['slug'] === $slug, 'Saving changed the short link');
 
-$nameField = $db->query("SELECT * FROM custom_fields WHERE field = 'virtualIntercomName'")->fetch(PDO::FETCH_ASSOC);
+$nameField = $db->query("SELECT * FROM custom_fields WHERE apply_to = 'flat' AND field = 'virtualIntercomName'")->fetch(PDO::FETCH_ASSOC);
 check($nameField['apply_to'] === 'flat' && $nameField['add'] == 1 && $nameField['modify'] == 1 && $nameField['tab'] === 'addresses.virtualIntercom', 'Apartment name is not editable in the native form');
 $name = $db->prepare("INSERT INTO custom_fields_values (apply_to,id,field,value) VALUES ('flat',10,'virtualIntercomName',:value) ON CONFLICT(apply_to,id,field) DO UPDATE SET value=excluded.value");
 $name->execute(['value' => "  Офис  Рога и Копыта  "]);
@@ -111,7 +119,7 @@ check($s->metadata($slug)['flats'][0]['name'] === '', 'Cleared name did not rest
 echo "PASS public apartment names, shared entrances, unchanged numbers, whitespace, limits, clearing, privacy and native cleanup\n";
 
 // The entrance policy controls both discovery and server-side call access.
-$permission = $db->query("SELECT * FROM custom_fields WHERE field='virtualIntercomCallsEnabled'")->fetch(PDO::FETCH_ASSOC);
+$permission = $db->query("SELECT * FROM custom_fields WHERE apply_to='flat' AND field='virtualIntercomCallsEnabled'")->fetch(PDO::FETCH_ASSOC);
 check($permission['apply_to']==='flat' && $permission['editor']==='noyes' && $permission['add']==1 && $permission['modify']==1, 'Apartment call permission is not editable');
 $accessRedis = new MemoryRedis();
 $accessService = new \VirtualIntercom\Service($accessRedis, $db, $houses, $settings, $repo);

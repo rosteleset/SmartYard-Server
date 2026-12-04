@@ -23,7 +23,7 @@
      * @apiParam {String} [addresses.street] street name
      * @apiParam {String} addresses.houseUuid house UUID
      * @apiParam {String} addresses.house house number/name
-     * @apiParam {String[]} [addresses.services] available service identifiers for the house
+     * @apiParam {String[]} [addresses.services] available service identifiers for the house. Creates the house field definition on first use.
      * @apiParam {Object[]} [addresses.flats] explicit list of flats to create
      * @apiParam {String} [addresses.flats.flatNumber] flat number
      * @apiParam {Object[]} [addresses.flatRanges] numeric flat ranges to create

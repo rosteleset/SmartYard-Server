@@ -3623,7 +3623,7 @@ CREATE INDEX custom_fields_apply_to ON public.custom_fields USING btree (apply_t
 -- Name: custom_fields_name; Type: INDEX; Schema: public; Owner: rbt
 --
 
-CREATE UNIQUE INDEX custom_fields_name ON public.custom_fields USING btree (field);
+CREATE UNIQUE INDEX custom_fields_name ON public.custom_fields USING btree (apply_to, field);
 
 
 --

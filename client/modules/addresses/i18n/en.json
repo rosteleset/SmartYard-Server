@@ -1,6 +1,8 @@
 {
     "servicingCompanies": "Servicing organizations",
     "customFields.cctv.tab": "Video surveillance",
+    "customFields.services.flat": "Connected services for the flat",
+    "customFields.services.house": "Available services for the house",
     "customFields.cctv.adminCamBlock.fieldDisplay": "Administrative camera block",
     "virtualIntercom": "Virtual intercom",
     "virtualIntercomFlatName": "Name in the virtual intercom",

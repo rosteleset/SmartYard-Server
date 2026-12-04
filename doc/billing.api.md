@@ -223,8 +223,8 @@ Behavior:
 
 ### Additional Behavior
 
-- If `services` is provided, the house service list is stored in the house custom field
-  `services`.
+- When an item supplies `services`, RBT creates the house field definition if needed and
+  stores the available services for that house. Flat services have a separate definition.
 - If `companyId` is provided, it is used as the house-to-management-company binding.
 - If the house already exists and `companyId` is present in the payload, the current import
   updates `companyId` for the matched house.
@@ -442,6 +442,7 @@ What the method does:
 - updates `flat.contract` when needed
 - can update `flat.login` and `flat.password`
 - can save `agreement` and `addressText` into flat custom fields
+- updates the values supplied for configured flat custom fields
 - can add subscriber phone numbers to the flat in RBT
 
 Important note about `addressText`:
@@ -474,8 +475,9 @@ Lookup order:
 Important:
 
 - if the request only contains `subscriberID`, fallback by contract is the normal scenario
-- if both `buildingUUID + flatNumber` and `subscriberID` were sent, but the flat was found only
-  via contract fallback, the backend updates `login/password` and `phones`
+- if the address pair fails to match and only the contract identifies the flat, the backend rejects
+  an item containing additional custom fields with `customFieldsRequireExactFlatMatch`. For an
+  item without those fields, it updates the supplied `login/password` and `phones`
 - in that fallback scenario, `autoBlock` is updated only if `isActive` was present in the item
 - in that fallback scenario, `contract`, `agreement`, and `addressText` are not overwritten
 
@@ -483,8 +485,8 @@ Important:
 
 - `true` or `1` -> `autoBlock = 0`
 - `false` or `0` -> `autoBlock = 1`
-- if `isActive` is omitted and the item is used for `phone-only` synchronization, `autoBlock`
-  remains unchanged
+- You can omit `isActive` when the same item includes at least one phone in `phones[]` or at
+  least one recognized additional flat field. In that case the flat keeps its current `autoBlock` value.
 
 ### Request Format
 
@@ -505,7 +507,7 @@ Important:
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `isActive` | `bool|int` | no* | Contract state |
+| `isActive` | `bool` or `int` | conditional | Contract state. Optional when supplying phones or additional flat fields |
 | `subscriberID` | `int` | no* | Contract identifier |
 | `buildingUUID` | `string` | no* | House UUID |
 | `flatNumber` | `string` | no* | Flat number |
@@ -514,14 +516,37 @@ Important:
 | `login` | `string` | no | Flat login |
 | `password` | `string` | no | Flat password |
 | `phones` | `object[]` | no | Phones to attach to the flat |
+| `services` | `string` | no | Connected service codes separated by commas. RBT creates the flat field on first use |
+| Custom field name | As configured | no | Property of the `subscribers[]` item matching the flat field name in `custom_fields.field` |
 
 \* At least one of the following is required:
 
 - `subscriberID`
 - or the `buildingUUID + flatNumber` pair
 
-\* `isActive` is required if the item must change `autoBlock`. It may be omitted only in
-phone-only mode, when a non-empty `phones[]` is provided together with lookup fields.
+### Flat Custom Fields
+
+Send each field as a property of the `subscribers[]` item alongside `subscriberID` or the
+address pair. RBT matches the exact name against existing field definitions with `apply_to = flat`
+in any catalog. Updates use `patch` semantics. Omitted fields keep their values. RBT ignores
+unknown names and fields defined for other entities. If a value fails validation, RBT rejects
+the whole item with `invalidCustomFieldValue`. [Validation rules by field type](server/api/billing/subscriptions.md#additional-custom-fields)
+
+**Example for a flat's connected services.** If contract `1234` identifies one flat, this request
+stores its service codes and preserves its current `autoBlock` value. On first use, RBT creates a
+text field named `services` for flats. If the definition already exists, its settings apply.
+
+```json
+{
+  "subscribers": [
+    { "subscriberID": 1234, "services": "internet,cctv" }
+  ]
+}
+```
+
+`POST /mobile/address/getSettingsList` reads `services` as a comma-separated string and adds
+house services marked `byDefault = "t"` to the recognized codes. To set the services available
+to the whole house, send the `addresses[].services` array to `POST /frontend/billing/addresses`.
 
 ### `phones[]` Fields
 
@@ -534,8 +559,8 @@ phone-only mode, when a non-empty `phones[]` is provided together with lookup fi
 
 - Each `subscribers[]` item must be an object.
 - `isActive` is required for normal contract-state synchronization.
-- If `isActive` is omitted, the item must contain a non-empty `phones[]`; in that mode,
-  `autoBlock` is not changed.
+- An item containing only lookup fields and standard properties such as `agreement`, `addressText`,
+  `login` or `password` requires `isActive`.
 - `subscriberID`, if provided, must be a positive integer.
 - If `buildingUUID` is provided, `flatNumber` must be provided too, and vice versa.
 - `agreement` and `addressText`, if provided, must be non-empty strings.
@@ -595,8 +620,6 @@ For `addressText`, this means reference-only storage:
   - the phone is linked to the current flat
 - If `type = owner`, the new link for the current flat gets the owner role.
 - Roles of the same subscriber in other flats are not overwritten.
-- If an item is sent without `isActive`, but with lookup fields and `phones[]`, the method works
-  as `phone-only` synchronization: phones are updated, while `autoBlock` remains unchanged.
 
 ### Successful Response
 
@@ -883,7 +906,9 @@ JSON
 - `noLookupParams` - neither `subscriberID` nor `buildingUUID + flatNumber` was provided
 - `flatNotFound` - the flat was not found by pair or by contract
 - `multipleFlatsByContractFallback` - `subscriberID` matched more than one flat
-- `phonesRequiredWithoutIsActive` - `isActive` is not provided and `phones[]` is missing
+- `phonesRequiredWithoutIsActive` - the item omits `isActive` and supplies neither a phone nor a recognized additional flat field
+- `invalidCustomFieldValue` - an additional field failed validation. The error includes its `field` name and the `reason`
+- `customFieldsRequireExactFlatMatch` - an item with additional fields matched a flat only by contract after the address pair failed to match
 - `invalidPhone` / `invalidPhoneType` / `duplicatePhoneWithDifferentType` - phone-related issues
 - `cantModifyFlat` / `cantModifyCustomFields` / `cantAddSubscriberPhone` - internal save error
 

@@ -1,6 +1,8 @@
 {
     "servicingCompanies": "Обслуживающие организации",
     "customFields.cctv.tab": "Видеонаблюдение",
+    "customFields.services.flat": "Подключённые услуги квартиры",
+    "customFields.services.house": "Доступные услуги дома",
     "customFields.cctv.adminCamBlock.fieldDisplay": "Административная блокировка камер",
     "virtualIntercom": "Виртуальный домофон",
     "virtualIntercomFlatName": "Название в виртуальном домофоне",

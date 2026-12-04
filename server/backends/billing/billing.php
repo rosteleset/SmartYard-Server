@@ -1052,7 +1052,7 @@ namespace backends\billing {
                 if ($services !== null) {
                     $servicesValue = implode(",", $services);
 
-                    if ($customFields->modifyValues("house", $houseId, [
+                    if (!$this->ensureBillingServicesField("house") || $customFields->modifyValues("house", $houseId, [
                         "services" => $servicesValue,
                     ], "patch") === false) {
                         $result["failed"]++;
@@ -1294,7 +1294,8 @@ namespace backends\billing {
          * - password (optional, string, stored to flat.password)
          * - phones (optional, array of objects: phone + type=owner|regular, linked to flat in RBT)
          * - other properties matching configured flat custom-field names are validated and patched
-         * if isActive is omitted, phones or configured custom fields must be provided; autoBlock is left unchanged
+         * - services (optional, comma-separated codes; the flat field is created on first use)
+         * if isActive is omitted, phones, services or configured custom fields must be provided; autoBlock is left unchanged
          * @param $defaultAction string
          * values:
          * - "skipMissing" (default): do not change subscribers not in list
@@ -1765,7 +1766,8 @@ namespace backends\billing {
                     $fields = $customFields ? $customFields->getFields("flat") : false;
                     $definitions = false;
                     if (is_array($fields)) {
-                        $definitions = [];
+                        // Validate the first services sync before creating its definition on an exact flat match.
+                        $definitions = ["services" => ["type" => "text", "editor" => "text"]];
                         foreach ($fields as $definition) {
                             $definitions[$definition["field"]] = $definition;
                         }
@@ -1997,6 +1999,19 @@ namespace backends\billing {
             return true;
         }
 
+        private function ensureBillingServicesField($applyTo) {
+            return $this->db->modify("
+                insert into custom_fields (
+                    apply_to, field, catalog, type, editor, field_display, tab, add, modify, required, weight
+                )
+                select cast(:apply_to as varchar), 'services', 'billing', 'text', 'text', :field_display, 'addresses.primary', 1, 1, 0, 1020
+                where not exists (select 1 from custom_fields where apply_to = :apply_to and field = 'services')
+                on conflict (apply_to, field) do nothing", [
+                "apply_to" => $applyTo,
+                "field_display" => "addresses.customFields.services." . $applyTo,
+            ]) !== false;
+        }
+
         private function ensureSyncBillingFlatCustomFieldDefinitions($flatId, $subscriber, &$result) {
             $definitions = [];
 
@@ -2022,7 +2037,6 @@ namespace backends\billing {
                 $existing = $this->db->get(
                     "select
                         custom_field_id,
-                        apply_to,
                         catalog,
                         type,
                         field_display,
@@ -2033,13 +2047,12 @@ namespace backends\billing {
                         tab,
                         weight
                      from custom_fields
-                     where field = :field",
+                     where apply_to = 'flat' and field = :field",
                     [
                         "field" => $field,
                     ],
                     [
                         "custom_field_id" => "customFieldId",
-                        "apply_to" => "applyTo",
                         "catalog" => "catalog",
                         "type" => "type",
                         "field_display" => "fieldDisplay",
@@ -2066,19 +2079,6 @@ namespace backends\billing {
 
                 if (is_array($existing) && count($existing)) {
                     $existing = $existing[0];
-
-                    if (@$existing["applyTo"] !== "flat") {
-                        $result["failed"]++;
-                        $result["errors"][] = [
-                            "index" => $subscriber["index"],
-                            "error" => "billingCustomFieldAlreadyUsedByAnotherEntity",
-                            "flatId" => $flatId,
-                            "subscriberID" => $subscriber["subscriberID"],
-                            "field" => $field,
-                            "configuredApplyTo" => @$existing["applyTo"],
-                        ];
-                        return false;
-                    }
 
                     if (
                         @$existing["catalog"] === "billing" &&
@@ -2176,7 +2176,7 @@ namespace backends\billing {
                         :modify,
                         :tab,
                         :weight
-                    )",
+                    ) on conflict (apply_to, field) do nothing",
                     [
                         "apply_to" => "flat",
                         "catalog" => "billing",
@@ -2226,6 +2226,18 @@ namespace backends\billing {
                     "flatId" => $flatId,
                     "subscriberID" => $subscriber["subscriberID"],
                     "fields" => array_keys($subscriber["customFields"]),
+                ];
+                return false;
+            }
+
+            if (array_key_exists("services", $subscriber["customFields"]) && !$this->ensureBillingServicesField("flat")) {
+                $result["failed"]++;
+                $result["errors"][] = [
+                    "index" => $subscriber["index"],
+                    "error" => "cantCreateBillingCustomField",
+                    "flatId" => $flatId,
+                    "subscriberID" => $subscriber["subscriberID"],
+                    "field" => "services",
                 ];
                 return false;
             }

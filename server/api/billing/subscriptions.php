@@ -22,6 +22,7 @@
         * @apiParam {Object[]} [subscribers.phones] phone numbers to import into RBT for this flat
         * @apiParam {String} subscribers.phones.phone mobile phone number
         * @apiParam {String="owner","regular"} [subscribers.phones.type=regular] desired role for this flat when the subscriber is added to this apartment; existing links in this flat are left unchanged
+        * @apiParam {String} [subscribers.services] comma-separated connected service codes. Creates the flat field definition on first use. May be sent without isActive.
         * @apiParam {String|Number|Boolean|Object|Array} [subscribers.<customField>] additional properties matching configured flat custom-field names are applied as a patch; omitted fields are unchanged
      * @apiSuccess {Object} subscriptions synchronization result
      * @apiSuccess {Number} subscriptions.processed total processed subscriber items
@@ -71,7 +72,7 @@
                             return "subscriber item must be object at index " . $index;
                         }
 
-                        // The backend maps additional properties only to configured flat custom fields.
+                        // Field validation and registration are handled by the billing backend.
                         $_subscribers[] = $subscriber;
                     }
 

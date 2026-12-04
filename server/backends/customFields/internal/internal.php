@@ -107,7 +107,9 @@
 
                 foreach ($new as $f => $v) {
                     if (!array_key_exists($f, $old) && $v !== "") {
-                        if ($this->db->modify("insert into custom_fields_values (apply_to, id, field, value) values (:apply_to, :id, :field, :value)", [
+                        if ($this->db->modify("insert into custom_fields_values (apply_to, id, field, value)
+                            values (:apply_to, :id, :field, :value)
+                            on conflict (apply_to, id, field) do update set value = excluded.value", [
                             "apply_to" => $applyTo,
                             "id" => $id,
                             "field" => $f,

@@ -8,10 +8,14 @@ require_once __DIR__ . '/../server/utils/purifier.php';
 require_once __DIR__ . '/../server/utils/functions.php';
 require_once __DIR__ . '/../server/utils/PDOExt.php';
 require_once __DIR__ . '/../server/backends/backend.php';
+require_once __DIR__ . '/../server/backends/addresses/addresses.php';
 require_once __DIR__ . '/../server/backends/billing/billing.php';
 require_once __DIR__ . '/../server/backends/customFields/customFields.php';
 require_once __DIR__ . '/../server/backends/customFields/internal/internal.php';
+require_once __DIR__ . '/../server/backends/households/households.php';
+require_once __DIR__ . '/../server/backends/households/internal/internal.php';
 require_once __DIR__ . '/../server/api/api.php';
+require_once __DIR__ . '/../server/api/billing/addresses.php';
 require_once __DIR__ . '/../server/api/billing/subscriptions.php';
 
 $redis_cache_ttl = 0;
@@ -23,10 +27,10 @@ if (!$dsn) {
 $db = new PDOExt($dsn, getenv('RBT_TEST_PG_USER') ?: null, getenv('RBT_TEST_PG_PASSWORD') ?: null);
 $db->beginTransaction();
 $db->exec('CREATE TEMPORARY TABLE custom_fields (
-    custom_field_id SERIAL PRIMARY KEY, apply_to TEXT, catalog TEXT, type TEXT, field TEXT UNIQUE,
+    custom_field_id SERIAL PRIMARY KEY, apply_to VARCHAR, catalog TEXT, type TEXT, field TEXT,
     field_display TEXT, field_description TEXT, regex TEXT, link TEXT, format TEXT, editor TEXT,
     indx INTEGER, search INTEGER, required INTEGER, magic_class TEXT, magic_function TEXT, magic_hint TEXT,
-    "add" INTEGER, modify INTEGER, tab TEXT, weight INTEGER
+    "add" INTEGER, modify INTEGER, tab TEXT, weight INTEGER, UNIQUE(apply_to,field)
 )');
 $db->exec('CREATE TEMPORARY TABLE custom_fields_options (
     custom_field_option_id SERIAL PRIMARY KEY, custom_field_id INTEGER, option TEXT, option_display TEXT, display_order INTEGER
@@ -57,6 +61,12 @@ option($tags, 'x'); option($tags, 'y');
 addField('freeSelect', 'select', 'select', 'editable');
 addField('houseOnly', 'text', 'text', null, 0, null, 'house');
 
+$addresses = new class {
+    function getRegions() { return [['regionId' => 1, 'regionUuid' => 'region-test']]; }
+    function getCities($regionId, $areaId) { return [['cityId' => 2, 'cityUuid' => 'city-test']]; }
+    function getStreets($cityId, $settlementId) { return [['streetId' => 3, 'streetUuid' => 'street-test']]; }
+    function getHouses($settlementId, $streetId) { return [['houseId' => 7, 'houseUuid' => 'house-test']]; }
+};
 $households = new class {
     public $flat = ['flatId' => 7, 'flat' => '3', 'houseUuid' => 'house-test', 'contract' => '1234', 'autoBlock' => 1];
     public $patches = [];
@@ -85,9 +95,9 @@ $billing = new class($db) extends \backends\billing\billing {
 };
 $failCustomFields = false;
 function loadBackend($name) {
-    global $billing, $households, $customFields, $failCustomFields;
+    global $addresses, $billing, $households, $customFields, $failCustomFields;
     if ($name === 'customFields' && $failCustomFields) return false;
-    return ['billing' => $billing, 'households' => $households, 'customFields' => $customFields][$name] ?? false;
+    return ['addresses' => $addresses, 'billing' => $billing, 'households' => $households, 'customFields' => $customFields][$name] ?? false;
 }
 $checks = 0;
 function expect($condition, $message) {
@@ -103,6 +113,40 @@ function values() {
     global $customFields;
     return $customFields->getValues('flat', 7);
 }
+
+$house = ['region' => 'Region', 'regionUuid' => 'region-test', 'city' => 'City', 'cityUuid' => 'city-test',
+    'street' => 'Street', 'streetUuid' => 'street-test', 'house' => '1', 'houseUuid' => 'house-test'];
+function importHouse($item) {
+    return \api\billing\addresses::POST(['addresses' => [$item]])[200]['addresses'];
+}
+expect(importHouse($house)['failed'] === 0, 'address import without services');
+expect(importHouse($house + ['services' => ['unknown']])['invalid'] === 1, 'invalid house services rejected');
+$r = sync(['subscriberID' => 1234, 'services' => ['cctv']]);
+expect($r['invalid'] === 1 && $r['errors'][0]['reason'] === 'expectedScalar', 'new flat services field accepts CSV text');
+$r = sync(['subscriberID' => 1234, 'buildingUUID' => 'wrong', 'flatNumber' => '3', 'services' => 'cctv']);
+expect($r['failed'] === 1 && $r['errors'][0]['error'] === 'customFieldsRequireExactFlatMatch', 'services require an exact flat match');
+expect($db->query("SELECT count(*) FROM custom_fields WHERE field='services'")->fetchColumn() == 0, 'skipped or invalid items create no services definitions');
+expect(importHouse($house + ['services' => ['internet', 'domophone']])['servicesUpdated'] === 1, 'first house services sync');
+expect($customFields->getValues('house', 7)['services'] === 'domophone,internet', 'house services stored as CSV');
+expect(sync(['subscriberID' => 1234, 'services' => 'cctv'])['updated'] === 1, 'first flat services sync without isActive or phones');
+expect(values()['services'] === 'cctv' && $households->flat['autoBlock'] === 1, 'flat services stored without changing block');
+$RBTServices = ['cctv' => ['icon' => 'cctv'], 'domophone' => ['icon' => 'domophone'], 'internet' => ['icon' => 'internet']];
+$houseServices = new \backends\households\internal(['backends' => ['households' => []]], $db, null);
+expect($houseServices->getFlatServices(7) === ['cctv'], 'mobile flat lookup reads connected services');
+expect(array_column($houseServices->getHouseServices(7), 'icon') === ['domophone', 'internet'], 'mobile house lookup reads available services');
+$serviceDefinitions = $db->query("SELECT apply_to, type, editor FROM custom_fields WHERE field='services' ORDER BY apply_to")->fetchAll(PDO::FETCH_ASSOC);
+expect($serviceDefinitions === [
+    ['apply_to' => 'flat', 'type' => 'text', 'editor' => 'text'],
+    ['apply_to' => 'house', 'type' => 'text', 'editor' => 'text'],
+], 'separate text definitions for flat and house');
+$db->exec("UPDATE custom_fields SET field_display = 'Existing caption', regex = '^cctv$' WHERE apply_to='flat' AND field='services'");
+expect(sync(['subscriberID' => 1234, 'services' => 'iptv'])['invalid'] === 1, 'existing flat field validation is respected');
+expect(sync(['subscriberID' => 1234, 'services' => 'cctv'])['updated'] === 1, 'repeated services sync succeeds');
+expect($db->query("SELECT field_display FROM custom_fields WHERE apply_to='flat' AND field='services'")->fetchColumn() === 'Existing caption', 'existing definition preserved');
+expect(importHouse($house + ['services' => []])['servicesUpdated'] === 1, 'house services cleared');
+expect(!isset($customFields->getValues('house', 7)['services']) && values()['services'] === 'cctv', 'house update independent from flat with the same id');
+addField('agreement', 'text', 'text', null, 0, null, 'house');
+expect(sync(['subscriberID' => 1234, 'isActive' => false, 'agreement' => 'test'])['updated'] === 1, 'existing house definition allows flat agreement creation');
 
 foreach ([1, 2, '1', '2'] as $value) {
     $r = sync(['subscriberID' => 1234, 'isActive' => true, 'branch' => $value]);
