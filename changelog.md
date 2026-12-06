@@ -34,6 +34,8 @@
 ! moved the event details endpoint from /mobile/address/plogInfo to /internal/frs/plogInfo
 - fixed mobile GET requests to unknown endpoints returning 500 instead of 404
 - fixed mobile confirmation ignoring the self-registration setting when creating subscribers
++ added automatic creation of separate house and flat service fields during billing sync
+! custom field names are now unique per entity type (DB version 104)
 ```
 
 ## v1.3.0
