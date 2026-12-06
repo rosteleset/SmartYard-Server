@@ -26,6 +26,7 @@ These standard properties retain their dedicated behavior:
 - `subscriberID`, `buildingUUID`, `flatNumber`: identify the flat; existing contract synchronization is preserved.
 - `agreement`, `addressText`: existing billing custom fields, with automatic creation of their definitions.
 - `services` holds comma-separated connected service codes. RBT creates its flat text definition on first use and preserves any existing settings. House services have a separate definition.
+- If no flat `services` field is configured, arrays and objects sent as `services` are ignored for backward compatibility. Other fields, including `isActive`, are processed as usual.
 - `login`, `password`: update flat credentials.
 - `phones`: import subscriber phone links.
 

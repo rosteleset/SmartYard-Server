@@ -121,15 +121,22 @@ function importHouse($item) {
 }
 expect(importHouse($house)['failed'] === 0, 'address import without services');
 expect(importHouse($house + ['services' => ['unknown']])['invalid'] === 1, 'invalid house services rejected');
-$r = sync(['subscriberID' => 1234, 'services' => ['cctv']]);
-expect($r['invalid'] === 1 && $r['errors'][0]['reason'] === 'expectedScalar', 'new flat services field accepts CSV text');
 $r = sync(['subscriberID' => 1234, 'buildingUUID' => 'wrong', 'flatNumber' => '3', 'services' => 'cctv']);
 expect($r['failed'] === 1 && $r['errors'][0]['error'] === 'customFieldsRequireExactFlatMatch', 'services require an exact flat match');
 expect($db->query("SELECT count(*) FROM custom_fields WHERE field='services'")->fetchColumn() == 0, 'skipped or invalid items create no services definitions');
 expect(importHouse($house + ['services' => ['internet', 'domophone']])['servicesUpdated'] === 1, 'first house services sync');
 expect($customFields->getValues('house', 7)['services'] === 'domophone,internet', 'house services stored as CSV');
+foreach ([[true, ['cctv']], [false, (object)['cctv' => true]]] as [$isActive, $legacyServices]) {
+    $r = sync(['subscriberID' => 1234, 'isActive' => $isActive, 'services' => $legacyServices]);
+    expect($r['updated'] === 1 && !$r['errors'] && $households->flat['autoBlock'] === (int)!$isActive, 'legacy services do not prevent block updates');
+}
+expect(!isset(values()['services']), 'legacy services do not write a flat value');
+expect($db->query("SELECT count(*) FROM custom_fields WHERE apply_to='flat' AND field='services'")->fetchColumn() == 0, 'legacy services do not create a flat definition');
 expect(sync(['subscriberID' => 1234, 'services' => 'cctv'])['updated'] === 1, 'first flat services sync without isActive or phones');
 expect(values()['services'] === 'cctv' && $households->flat['autoBlock'] === 1, 'flat services stored without changing block');
+$r = sync(['subscriberID' => 1234, 'isActive' => true, 'services' => ['cctv']]);
+expect($r['invalid'] === 1 && $r['errors'][0]['reason'] === 'expectedScalar', 'configured text services reject arrays');
+expect(values()['services'] === 'cctv' && $households->flat['autoBlock'] === 1, 'invalid configured services leave the flat unchanged');
 $RBTServices = ['cctv' => ['icon' => 'cctv'], 'domophone' => ['icon' => 'domophone'], 'internet' => ['icon' => 'internet']];
 $houseServices = new \backends\households\internal(['backends' => ['households' => []]], $db, null);
 expect($houseServices->getFlatServices(7) === ['cctv'], 'mobile flat lookup reads connected services');

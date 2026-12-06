@@ -1766,8 +1766,7 @@ namespace backends\billing {
                     $fields = $customFields ? $customFields->getFields("flat") : false;
                     $definitions = false;
                     if (is_array($fields)) {
-                        // Validate the first services sync before creating its definition on an exact flat match.
-                        $definitions = ["services" => ["type" => "text", "editor" => "text"]];
+                        $definitions = [];
                         foreach ($fields as $definition) {
                             $definitions[$definition["field"]] = $definition;
                         }
@@ -1783,11 +1782,16 @@ namespace backends\billing {
                     return false;
                 }
 
-                if (!array_key_exists($field, $definitions)) {
-                    continue;
+                $definition = $definitions[$field] ?? null;
+                if ($definition === null) {
+                    // Legacy structured services were ignored without a configured flat field.
+                    if ($field !== "services" || is_array($value) || is_object($value)) {
+                        continue;
+                    }
+                    $definition = ["type" => "text", "editor" => "text"];
                 }
 
-                $normalized = $this->normalizeSyncCustomFieldValue($value, $definitions[$field]);
+                $normalized = $this->normalizeSyncCustomFieldValue($value, $definition);
                 if (!$normalized["ok"]) {
                     $this->appendSyncInvalidError($result, $index, "invalidCustomFieldValue", [
                         "field" => $field,
