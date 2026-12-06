@@ -106,12 +106,23 @@ function expect($condition, $message) {
     if (!$condition) throw new RuntimeException($message);
 }
 function sync($item) {
-    $answer = \api\billing\subscriptions::POST(['subscribers' => [$item]]);
+    $params = \api\billing\subscriptions::decodeRequestBody(json_encode(['subscribers' => [$item]], JSON_THROW_ON_ERROR));
+    $answer = \api\billing\subscriptions::POST($params);
     return $answer[200]['subscriptions'];
 }
 function values() {
     global $customFields;
     return $customFields->getValues('flat', 7);
+}
+function expectInvalidServices($services, $reason) {
+    global $households;
+    $before = values();
+    $flat = $households->flat;
+    $r = sync(['subscriberID' => 1234, 'isActive' => (bool)$flat['autoBlock'], 'note' => 'should not be saved', 'services' => $services]);
+    expect($r['invalid'] === 1 && $r['updated'] === 0 && $r['errors'][0] === [
+        'index' => 0, 'error' => 'invalidCustomFieldValue', 'field' => 'services', 'reason' => $reason,
+    ], 'invalid services return the field and reason');
+    expect(values() === $before && $households->flat === $flat, 'invalid services reject all changes to the subscriber item');
 }
 
 $house = ['region' => 'Region', 'regionUuid' => 'region-test', 'city' => 'City', 'cityUuid' => 'city-test',
@@ -120,23 +131,39 @@ function importHouse($item) {
     return \api\billing\addresses::POST(['addresses' => [$item]])[200]['addresses'];
 }
 expect(importHouse($house)['failed'] === 0, 'address import without services');
-expect(importHouse($house + ['services' => ['unknown']])['invalid'] === 1, 'invalid house services rejected');
-$r = sync(['subscriberID' => 1234, 'buildingUUID' => 'wrong', 'flatNumber' => '3', 'services' => 'cctv']);
+$r = importHouse($house + ['services' => ['unknown']]);
+expect($r['invalid'] === 1 && $r['errors'][0]['error'] === 'unknownService' && $r['errors'][0]['service'] === 'unknown', 'invalid house services retain address error details');
+expect(importHouse($house + ['services' => 'cctv'])['errors'][0]['error'] === 'invalidServices', 'house endpoint still requires an array');
+$r = sync(['subscriberID' => 1234, 'buildingUUID' => 'wrong', 'flatNumber' => '3', 'services' => ['cctv']]);
 expect($r['failed'] === 1 && $r['errors'][0]['error'] === 'customFieldsRequireExactFlatMatch', 'services require an exact flat match');
+$r = sync(['subscriberID' => 1234, 'isActive' => true, 'services' => ['internet', 'unknown']]);
+expect($r['invalid'] === 1 && $r['errors'][0]['reason'] === 'unknownService' && $households->flat['autoBlock'] === 1, 'invalid first service list rejected before updating flat');
 expect($db->query("SELECT count(*) FROM custom_fields WHERE field='services'")->fetchColumn() == 0, 'skipped or invalid items create no services definitions');
-expect(importHouse($house + ['services' => ['internet', 'domophone']])['servicesUpdated'] === 1, 'first house services sync');
+expect(importHouse($house + ['services' => [' INTERNET ', 'domophone', 'internet']])['servicesUpdated'] === 1, 'first house services sync');
 expect($customFields->getValues('house', 7)['services'] === 'domophone,internet', 'house services stored as CSV');
-foreach ([[true, ['cctv']], [false, (object)['cctv' => true]]] as [$isActive, $legacyServices]) {
-    $r = sync(['subscriberID' => 1234, 'isActive' => $isActive, 'services' => $legacyServices]);
-    expect($r['updated'] === 1 && !$r['errors'] && $households->flat['autoBlock'] === (int)!$isActive, 'legacy services do not prevent block updates');
+$nonLists = ['internet,cctv', 'cctv', '', '["cctv"]', null, false, 1, (object)[], (object)['0' => 'cctv'], (object)['code' => 'cctv']];
+foreach ($nonLists as $invalidServices) {
+    expectInvalidServices($invalidServices, 'expectedArray');
 }
-expect(!isset(values()['services']), 'legacy services do not write a flat value');
-expect($db->query("SELECT count(*) FROM custom_fields WHERE apply_to='flat' AND field='services'")->fetchColumn() == 0, 'legacy services do not create a flat definition');
-expect(sync(['subscriberID' => 1234, 'services' => 'cctv'])['updated'] === 1, 'first flat services sync without isActive or phones');
-expect(values()['services'] === 'cctv' && $households->flat['autoBlock'] === 1, 'flat services stored without changing block');
-$r = sync(['subscriberID' => 1234, 'isActive' => true, 'services' => ['cctv']]);
-expect($r['invalid'] === 1 && $r['errors'][0]['reason'] === 'expectedScalar', 'configured text services reject arrays');
-expect(values()['services'] === 'cctv' && $households->flat['autoBlock'] === 1, 'invalid configured services leave the flat unchanged');
+expectInvalidServices([['code' => 'cctv']], 'invalidServiceValue');
+expect($db->query("SELECT count(*) FROM custom_fields WHERE apply_to='flat' AND field='services'")->fetchColumn() == 0, 'invalid services do not create a flat definition');
+$serviceCodes = [' Phone ', 'internet', 'GSM', ' cctv', 'IPTV', 'Internet', 'CTV', 'domophone'];
+expect(sync(['subscriberID' => 1234, 'services' => $serviceCodes])['updated'] === 1, 'first array sync creates flat services without isActive or phones');
+$allServices = 'cctv,ctv,domophone,gsm,internet,iptv,phone';
+expect(values()['services'] === $allServices && $households->flat['autoBlock'] === 1, 'all supported flat codes normalized and stored as CSV');
+expect(sync(['subscriberID' => 1234, 'services' => ['cctv', 'new-code'], 'isActive' => true])['invalid'] === 1, 'unknown code rejected after definition exists');
+foreach ([['cctv', null], [' '], ['cctv', ['nested']], [42]] as $invalidServices) {
+    $r = sync(['subscriberID' => 1234, 'services' => $invalidServices, 'isActive' => true]);
+    expect($r['invalid'] === 1 && $r['errors'][0]['field'] === 'services' && $r['errors'][0]['reason'] === 'invalidServiceValue', 'invalid array element rejected');
+}
+foreach ($nonLists as $invalidServices) {
+    expectInvalidServices($invalidServices, 'expectedArray');
+}
+expect(values()['services'] === $allServices && $households->flat['autoBlock'] === 1, 'invalid services leave the whole item unchanged');
+expect(sync(['subscriberID' => 1234, 'note' => 'keep'])['updated'] === 1 && values()['services'] === $allServices, 'omitting services preserves the list');
+expect(sync(['subscriberID' => 1234, 'services' => []])['updated'] === 1 && !isset(values()['services']), 'empty list clears flat services');
+expect(values()['note'] === 'keep' && $households->flat['autoBlock'] === 1 && $customFields->getValues('house', 7)['services'] === 'domophone,internet', 'clearing flat services preserves other fields, block and house services');
+expect(sync(['subscriberID' => 1234, 'services' => ['cctv'], 'isActive' => true])['updated'] === 1 && $households->flat['autoBlock'] === 0, 'valid services list and block update applied together');
 $RBTServices = ['cctv' => ['icon' => 'cctv'], 'domophone' => ['icon' => 'domophone'], 'internet' => ['icon' => 'internet']];
 $houseServices = new \backends\households\internal(['backends' => ['households' => []]], $db, null);
 expect($houseServices->getFlatServices(7) === ['cctv'], 'mobile flat lookup reads connected services');
@@ -147,11 +174,22 @@ expect($serviceDefinitions === [
     ['apply_to' => 'house', 'type' => 'text', 'editor' => 'text'],
 ], 'separate text definitions for flat and house');
 $db->exec("UPDATE custom_fields SET field_display = 'Existing caption', regex = '^cctv$' WHERE apply_to='flat' AND field='services'");
-expect(sync(['subscriberID' => 1234, 'services' => 'iptv'])['invalid'] === 1, 'existing flat field validation is respected');
-expect(sync(['subscriberID' => 1234, 'services' => 'cctv'])['updated'] === 1, 'repeated services sync succeeds');
+expectInvalidServices(['iptv'], 'regexMismatch');
+expect(sync(['subscriberID' => 1234, 'services' => ['cctv']])['updated'] === 1, 'repeated services sync succeeds');
 expect($db->query("SELECT field_display FROM custom_fields WHERE apply_to='flat' AND field='services'")->fetchColumn() === 'Existing caption', 'existing definition preserved');
 expect(importHouse($house + ['services' => []])['servicesUpdated'] === 1, 'house services cleared');
 expect(!isset($customFields->getValues('house', 7)['services']) && values()['services'] === 'cctv', 'house update independent from flat with the same id');
+$db->exec("UPDATE custom_fields SET editor = 'json', regex = NULL WHERE apply_to='flat' AND field='services'");
+expect(sync(['subscriberID' => 1234, 'services' => ['custom-code']])['updated'] === 1 && values()['services'] === '["custom-code"]', 'preconfigured JSON services retain their format');
+expectInvalidServices('["custom-code"]', 'expectedArray');
+expectInvalidServices([(object)['code' => 'cctv']], 'invalidServiceValue');
+$db->exec("UPDATE custom_fields SET type = 'select', editor = 'select', format = 'multiple' WHERE apply_to='flat' AND field='services'");
+$servicesFieldId = $db->query("SELECT custom_field_id FROM custom_fields WHERE apply_to='flat' AND field='services'")->fetchColumn();
+option($servicesFieldId, 'custom-code');
+expect(sync(['subscriberID' => 1234, 'services' => ['custom-code']])['updated'] === 1 && values()['services'] === '["custom-code"]', 'preconfigured multiple-select services retain their options and format');
+expectInvalidServices('["custom-code"]', 'expectedArray');
+expectInvalidServices([42], 'invalidServiceValue');
+expect(sync(['subscriberID' => 1234, 'services' => ['internet']])['errors'][0]['reason'] === 'invalidOption', 'configured services options still apply');
 addField('agreement', 'text', 'text', null, 0, null, 'house');
 expect(sync(['subscriberID' => 1234, 'isActive' => false, 'agreement' => 'test'])['updated'] === 1, 'existing house definition allows flat agreement creation');
 

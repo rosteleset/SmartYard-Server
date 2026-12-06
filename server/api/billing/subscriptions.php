@@ -22,7 +22,7 @@
         * @apiParam {Object[]} [subscribers.phones] phone numbers to import into RBT for this flat
         * @apiParam {String} subscribers.phones.phone mobile phone number
         * @apiParam {String="owner","regular"} [subscribers.phones.type=regular] desired role for this flat when the subscriber is added to this apartment; existing links in this flat are left unchanged
-        * @apiParam {String} [subscribers.services] comma-separated connected service codes. Creates the flat field definition on first use. May be sent without isActive.
+        * @apiParam {String[]} [subscribers.services] array of connected service codes, e.g. ["internet","cctv"]. An empty array clears the list. May be sent without isActive.
         * @apiParam {String|Number|Boolean|Object|Array} [subscribers.<customField>] additional properties matching configured flat custom-field names are applied as a patch; omitted fields are unchanged
      * @apiSuccess {Object} subscriptions synchronization result
      * @apiSuccess {Number} subscriptions.processed total processed subscriber items
@@ -51,6 +51,27 @@
          */
 
         class subscriptions extends api {
+
+            public static function decodeRequestBody($json) {
+                $params = json_decode($json, true);
+                if (!is_array($params["subscribers"] ?? null)) {
+                    return $params;
+                }
+
+                $typedSubscribers = null;
+                foreach ($params["subscribers"] as $index => $subscriber) {
+                    $services = $subscriber["services"] ?? null;
+                    if (!is_array($services) || !array_is_list($services)) {
+                        continue;
+                    }
+                    // Associative decoding makes {} and objects with sequential numeric keys look like lists.
+                    $typedSubscribers ??= (array)(json_decode($json)->subscribers ?? []);
+                    if (is_object($typedSubscribers[$index]->services ?? null)) {
+                        $params["subscribers"][$index]["services"] = $typedSubscribers[$index]->services;
+                    }
+                }
+                return $params;
+            }
 
             public static function POST($params) {
                 // Method for synchronizing the list of active contracts for auto-blocking

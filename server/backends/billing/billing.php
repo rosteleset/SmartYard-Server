@@ -231,16 +231,6 @@ namespace backends\billing {
                 return false;
             }
 
-            $allowedServices = [
-                "internet",
-                "iptv",
-                "ctv",
-                "phone",
-                "cctv",
-                "domophone",
-                "gsm",
-            ];
-
             $result = [
                 "processed" => 0,
                 "invalid" => 0,
@@ -453,49 +443,18 @@ namespace backends\billing {
                     continue;
                 }
 
-                $services = null;
+                $servicesValue = null;
                 if (array_key_exists("services", $item)) {
-                    if (!is_array($item["services"])) {
+                    $services = $this->normalizeBillingServiceCodes($item["services"]);
+                    if (isset($services["error"])) {
                         $result["invalid"]++;
                         $result["errors"][] = [
                             "index" => $index,
-                            "error" => "invalidServices",
                             "houseUuid" => $houseUuid,
-                        ];
+                        ] + $services;
                         continue;
                     }
-
-                    $services = [];
-
-                    foreach ($item["services"] as $service) {
-                        if (!checkStr($service) || $service === "") {
-                            $result["invalid"]++;
-                            $result["errors"][] = [
-                                "index" => $index,
-                                "error" => "invalidServiceValue",
-                                "houseUuid" => $houseUuid,
-                            ];
-                            continue 2;
-                        }
-
-                        $service = mb_strtolower($service);
-
-                        if (!in_array($service, $allowedServices, true)) {
-                            $result["invalid"]++;
-                            $result["errors"][] = [
-                                "index" => $index,
-                                "error" => "unknownService",
-                                "houseUuid" => $houseUuid,
-                                "service" => $service,
-                            ];
-                            continue 2;
-                        }
-
-                        $services[$service] = $service;
-                    }
-
-                    $services = array_values($services);
-                    sort($services, SORT_STRING);
+                    $servicesValue = $services["value"];
                 }
 
                 if ($cache["regions"] === null) {
@@ -1049,9 +1008,7 @@ namespace backends\billing {
                     }
                 }
 
-                if ($services !== null) {
-                    $servicesValue = implode(",", $services);
-
+                if ($servicesValue !== null) {
                     if (!$this->ensureBillingServicesField("house") || $customFields->modifyValues("house", $houseId, [
                         "services" => $servicesValue,
                     ], "patch") === false) {
@@ -1294,7 +1251,7 @@ namespace backends\billing {
          * - password (optional, string, stored to flat.password)
          * - phones (optional, array of objects: phone + type=owner|regular, linked to flat in RBT)
          * - other properties matching configured flat custom-field names are validated and patched
-         * - services (optional, comma-separated codes; the flat field is created on first use)
+         * - services (optional array of connected service codes)
          * if isActive is omitted, phones, services or configured custom fields must be provided; autoBlock is left unchanged
          * @param $defaultAction string
          * values:
@@ -1784,11 +1741,10 @@ namespace backends\billing {
 
                 $definition = $definitions[$field] ?? null;
                 if ($definition === null) {
-                    // Legacy structured services were ignored without a configured flat field.
-                    if ($field !== "services" || is_array($value) || is_object($value)) {
+                    if ($field !== "services") {
                         continue;
                     }
-                    $definition = ["type" => "text", "editor" => "text"];
+                    $definition = ["field" => "services", "type" => "text", "editor" => "text"];
                 }
 
                 $normalized = $this->normalizeSyncCustomFieldValue($value, $definition);
@@ -1804,6 +1760,26 @@ namespace backends\billing {
             return $values;
         }
 
+        private function normalizeBillingServiceCodes($services) {
+            if (!is_array($services)) {
+                return ["error" => "invalidServices"];
+            }
+            $allowed = ["internet", "iptv", "ctv", "phone", "cctv", "domophone", "gsm"];
+            $codes = [];
+            foreach ($services as $code) {
+                if (!is_string($code) || !checkStr($code) || $code === "") {
+                    return ["error" => "invalidServiceValue"];
+                }
+                $code = mb_strtolower($code);
+                if (!in_array($code, $allowed, true)) {
+                    return ["error" => "unknownService", "service" => $code];
+                }
+                $codes[$code] = $code;
+            }
+            sort($codes, SORT_STRING);
+            return ["value" => implode(",", $codes)];
+        }
+
         private function normalizeSyncCustomFieldValue($value, $definition) {
             $fail = static function ($reason) {
                 return ["ok" => false, "reason" => $reason];
@@ -1817,6 +1793,25 @@ namespace backends\billing {
 
             if ($type === "button") {
                 return $fail("notAValueField");
+            }
+
+            if ($definition["field"] === "services") {
+                if (!is_array($value) || !array_is_list($value)) {
+                    return $fail("expectedArray");
+                }
+                if ($multiple || $editor === "json") {
+                    foreach ($value as $code) {
+                        if (!is_string($code)) {
+                            return $fail("invalidServiceValue");
+                        }
+                    }
+                } else {
+                    $services = $this->normalizeBillingServiceCodes($value);
+                    if (isset($services["error"])) {
+                        return $fail($services["error"]);
+                    }
+                    $value = $services["value"];
+                }
             }
 
             if ($multiple) {

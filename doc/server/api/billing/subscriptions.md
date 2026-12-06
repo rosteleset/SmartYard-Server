@@ -25,10 +25,26 @@ These standard properties retain their dedicated behavior:
 - `isActive`: `true`/`1` sets `autoBlock = 0`; `false`/`0` sets `autoBlock = 1`.
 - `subscriberID`, `buildingUUID`, `flatNumber`: identify the flat; existing contract synchronization is preserved.
 - `agreement`, `addressText`: existing billing custom fields, with automatic creation of their definitions.
-- `services` holds comma-separated connected service codes. RBT creates its flat text definition on first use and preserves any existing settings. House services have a separate definition.
-- If no flat `services` field is configured, arrays and objects sent as `services` are ignored for backward compatibility. Other fields, including `isActive`, are processed as usual.
+- `services` sets the flat's connected services. RBT creates a text field for flats on the first write. House services have a separate definition.
 - `login`, `password`: update flat credentials.
 - `phones`: import subscriber phone links.
+
+### Connected services
+
+```json
+{"subscribers": [{"subscriberID": 1234, "services": ["internet", "cctv"]}]}
+```
+
+`services` must be a JSON array of strings. If you send a string such as `"internet,cctv"`,
+RBT rejects the entire subscriber item with `invalidCustomFieldValue` and reason `expectedArray`.
+
+For the standard text field, the array replaces the flat's list and accepts the same codes
+as house services (`internet`, `iptv`, `ctv`, `phone`, `cctv`, `domophone`, and `gsm`). RBT trims and lowercases the codes,
+removes duplicates, sorts them, and stores the example as `cctv,internet`. An unknown code
+rejects the subscriber item with `invalidCustomFieldValue` and reason `unknownService`.
+An empty array clears the list. Omitting `services` preserves it.
+
+Existing field settings still apply, including regular expressions, JSON editors and multiple selects.
 
 ### Additional custom fields
 

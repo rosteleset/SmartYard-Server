@@ -218,7 +218,12 @@
         }
     }
 
-    $_RAW = json_decode(file_get_contents("php://input"), true);
+    if ($api === "billing" && $method === "subscriptions" && $requestMethod === "POST") {
+        require_once __DIR__ . "/api/billing/subscriptions.php";
+        $_RAW = \api\billing\subscriptions::decodeRequestBody(file_get_contents("php://input"));
+    } else {
+        $_RAW = json_decode(file_get_contents("php://input"), true);
+    }
 
     if ($_RAW && count($_RAW)) {
         foreach ($_RAW as $key => $value) {

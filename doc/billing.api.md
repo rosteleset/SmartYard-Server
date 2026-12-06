@@ -485,8 +485,8 @@ Important:
 
 - `true` or `1` -> `autoBlock = 0`
 - `false` or `0` -> `autoBlock = 1`
-- You can omit `isActive` when the same item includes at least one phone in `phones[]` or at
-  least one recognized additional flat field. In that case the flat keeps its current `autoBlock` value.
+- You can omit `isActive` when updating `services`, sending at least one phone in `phones[]`,
+  or updating a recognized additional flat field. The flat keeps its current `autoBlock` value.
 
 ### Request Format
 
@@ -507,7 +507,7 @@ Important:
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `isActive` | `bool` or `int` | conditional | Contract state. Optional when supplying phones or additional flat fields |
+| `isActive` | `bool` or `int` | conditional | Contract state. Optional when updating services, phones or additional flat fields |
 | `subscriberID` | `int` | no* | Contract identifier |
 | `buildingUUID` | `string` | no* | House UUID |
 | `flatNumber` | `string` | no* | Flat number |
@@ -516,7 +516,7 @@ Important:
 | `login` | `string` | no | Flat login |
 | `password` | `string` | no | Flat password |
 | `phones` | `object[]` | no | Phones to attach to the flat |
-| `services` | `string` | no | Connected service codes separated by commas. RBT creates the flat field on first use |
+| `services` | `string[]` | no | Connected service codes for the flat. An empty array clears the list |
 | Custom field name | As configured | no | Property of the `subscribers[]` item matching the flat field name in `custom_fields.field` |
 
 \* At least one of the following is required:
@@ -539,12 +539,19 @@ text field named `services` for flats. If the definition already exists, its set
 ```json
 {
   "subscribers": [
-    { "subscriberID": 1234, "services": "internet,cctv" }
+    { "subscriberID": 1234, "services": ["internet", "cctv"] }
   ]
 }
 ```
 
-`POST /mobile/address/getSettingsList` reads `services` as a comma-separated string and adds
+The array replaces the flat's list. It accepts the same codes as `addresses[].services` for
+a house (`internet`, `iptv`, `ctv`, `phone`, `cctv`, `domophone`, and `gsm`).
+RBT trims and lowercases each code, removes duplicates, sorts the list, and stores the example
+as `cctv,internet`. RBT rejects the whole subscriber item if a code is unknown. If you send
+a string such as `"internet,cctv"`, RBT rejects the item with `invalidCustomFieldValue` and reason `expectedArray`.
+Send `"services": []` to clear the flat's list or omit `services` to keep it.
+
+`POST /mobile/address/getSettingsList` reads the stored comma-separated value and adds
 house services marked `byDefault = "t"` to the recognized codes. To set the services available
 to the whole house, send the `addresses[].services` array to `POST /frontend/billing/addresses`.
 
@@ -906,7 +913,7 @@ JSON
 - `noLookupParams` - neither `subscriberID` nor `buildingUUID + flatNumber` was provided
 - `flatNotFound` - the flat was not found by pair or by contract
 - `multipleFlatsByContractFallback` - `subscriberID` matched more than one flat
-- `phonesRequiredWithoutIsActive` - the item omits `isActive` and supplies neither a phone nor a recognized additional flat field
+- `phonesRequiredWithoutIsActive` - an item without `isActive` must update `services`, supply a phone or update a recognized additional flat field
 - `invalidCustomFieldValue` - an additional field failed validation. The error includes its `field` name and the `reason`
 - `customFieldsRequireExactFlatMatch` - an item with additional fields matched a flat only by contract after the address pair failed to match
 - `invalidPhone` / `invalidPhoneType` / `duplicatePhoneWithDifferentType` - phone-related issues
