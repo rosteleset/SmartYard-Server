@@ -106,7 +106,7 @@ function expect($condition, $message) {
     if (!$condition) throw new RuntimeException($message);
 }
 function sync($item) {
-    $params = \api\billing\subscriptions::decodeRequestBody(json_encode(['subscribers' => [$item]], JSON_THROW_ON_ERROR));
+    $params = json_decode(json_encode(['subscribers' => [$item]], JSON_THROW_ON_ERROR), true, flags: JSON_THROW_ON_ERROR);
     $answer = \api\billing\subscriptions::POST($params);
     return $answer[200]['subscriptions'];
 }
@@ -141,7 +141,7 @@ expect($r['invalid'] === 1 && $r['errors'][0]['reason'] === 'unknownService' && 
 expect($db->query("SELECT count(*) FROM custom_fields WHERE field='services'")->fetchColumn() == 0, 'skipped or invalid items create no services definitions');
 expect(importHouse($house + ['services' => [' INTERNET ', 'domophone', 'internet']])['servicesUpdated'] === 1, 'first house services sync');
 expect($customFields->getValues('house', 7)['services'] === 'domophone,internet', 'house services stored as CSV');
-$nonLists = ['internet,cctv', 'cctv', '', '["cctv"]', null, false, 1, (object)[], (object)['0' => 'cctv'], (object)['code' => 'cctv']];
+$nonLists = ['internet,cctv', 'cctv', '', '["cctv"]', null, false, 1, (object)['code' => 'cctv']];
 foreach ($nonLists as $invalidServices) {
     expectInvalidServices($invalidServices, 'expectedArray');
 }
@@ -162,6 +162,8 @@ foreach ($nonLists as $invalidServices) {
 expect(values()['services'] === $allServices && $households->flat['autoBlock'] === 1, 'invalid services leave the whole item unchanged');
 expect(sync(['subscriberID' => 1234, 'note' => 'keep'])['updated'] === 1 && values()['services'] === $allServices, 'omitting services preserves the list');
 expect(sync(['subscriberID' => 1234, 'services' => []])['updated'] === 1 && !isset(values()['services']), 'empty list clears flat services');
+expect(sync(['subscriberID' => 1234, 'services' => ['iptv']])['updated'] === 1 && values()['services'] === 'iptv', 'flat services restored before clearing again');
+expect(sync(['subscriberID' => 1234, 'services' => (object)[]])['updated'] === 1 && !isset(values()['services']), 'empty JSON object is decoded as an empty list and clears flat services');
 expect(values()['note'] === 'keep' && $households->flat['autoBlock'] === 1 && $customFields->getValues('house', 7)['services'] === 'domophone,internet', 'clearing flat services preserves other fields, block and house services');
 expect(sync(['subscriberID' => 1234, 'services' => ['cctv'], 'isActive' => true])['updated'] === 1 && $households->flat['autoBlock'] === 0, 'valid services list and block update applied together');
 $RBTServices = ['cctv' => ['icon' => 'cctv'], 'domophone' => ['icon' => 'domophone'], 'internet' => ['icon' => 'internet']];

@@ -35,14 +35,15 @@ These standard properties retain their dedicated behavior:
 {"subscribers": [{"subscriberID": 1234, "services": ["internet", "cctv"]}]}
 ```
 
-`services` must be a JSON array of strings. If you send a string such as `"internet,cctv"`,
+Send `services` as a JSON array of strings. If you send a string such as `"internet,cctv"`,
 RBT rejects the entire subscriber item with `invalidCustomFieldValue` and reason `expectedArray`.
 
 For the standard text field, the array replaces the flat's list and accepts the same codes
 as house services (`internet`, `iptv`, `ctv`, `phone`, `cctv`, `domophone`, and `gsm`). RBT trims and lowercases the codes,
 removes duplicates, sorts them, and stores the example as `cctv,internet`. An unknown code
 rejects the subscriber item with `invalidCustomFieldValue` and reason `unknownService`.
-An empty array clears the list. Omitting `services` preserves it.
+An empty array clears the list. The JSON parser also treats `{}` as an empty array.
+Omitting `services` preserves the list.
 
 Existing field settings still apply, including regular expressions, JSON editors and multiple selects.
 

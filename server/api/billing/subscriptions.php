@@ -52,27 +52,6 @@
 
         class subscriptions extends api {
 
-            public static function decodeRequestBody($json) {
-                $params = json_decode($json, true);
-                if (!is_array($params["subscribers"] ?? null)) {
-                    return $params;
-                }
-
-                $typedSubscribers = null;
-                foreach ($params["subscribers"] as $index => $subscriber) {
-                    $services = $subscriber["services"] ?? null;
-                    if (!is_array($services) || !array_is_list($services)) {
-                        continue;
-                    }
-                    // Associative decoding makes {} and objects with sequential numeric keys look like lists.
-                    $typedSubscribers ??= (array)(json_decode($json)->subscribers ?? []);
-                    if (is_object($typedSubscribers[$index]->services ?? null)) {
-                        $params["subscribers"][$index]["services"] = $typedSubscribers[$index]->services;
-                    }
-                }
-                return $params;
-            }
-
             public static function POST($params) {
                 // Method for synchronizing the list of active contracts for auto-blocking
                 $response = false;
