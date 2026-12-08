@@ -6,6 +6,8 @@
 
     namespace backends\dvr {
 
+        use InvalidArgumentException;
+
         require_once __DIR__ . '/RbtAuthBackend.php';
 
         class internal extends dvr {
@@ -139,7 +141,8 @@
             public function getDVRServerForCam($cam) {
                 $dvr_servers = $this->getDVRServers();
 
-                $url = parse_url($cam['dvrStream']);
+                $dvrStream = $cam['dvrStream'] ?? '';
+                $url = parse_url($dvrStream);
                 $scheme = @$url["scheme"] ?: 'http';
                 $port = @((int)$url["port"]) ?: false;
 
@@ -153,7 +156,13 @@
 
                     if (RbtAuthBackend::enabled($server)) {
                         // Host/port distinguish local streamer settings and Redis keys.
-                        if (RbtToken::streamerKey($server['url']) === RbtToken::streamerKey($cam['dvrStream'])) {
+                        try {
+                            $cameraKey = RbtToken::streamerKey($dvrStream);
+                        } catch (InvalidArgumentException) {
+                            continue;
+                        }
+
+                        if (RbtToken::streamerKey($server['url']) === $cameraKey) {
                             return $server;
                         }
                         continue;
@@ -163,7 +172,7 @@
                         ($u['scheme'] == $scheme) &&
                         (!@$u['user'] || @$u['user'] == @$url["user"]) &&
                         (!@$u['pass'] || @$u['pass'] == @$url["pass"]) &&
-                        ($u['host'] == $url["host"]) &&
+                        ($u['host'] == ($url["host"] ?? null)) &&
                         (!@$u['port'] || $u['port'] == $port)
                     ) {
                         $result = $server;
@@ -261,8 +270,7 @@
              */
 
             public function getDVRStreamURLForCam($cam) {
-
-                $dvrStream = $cam['dvrStream'];
+                $dvrStream = $cam['dvrStream'] ?? '';
                 $dvrServer = $this->getDVRServerForCam($cam);
 
                 // для Flussonic приводим URL к виду: https://host/stream_name
