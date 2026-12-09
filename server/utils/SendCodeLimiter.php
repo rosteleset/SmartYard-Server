@@ -16,7 +16,7 @@ final class SendCodeLimiter
         local now = time[1] * 1000 + math.floor(time[2] / 1000)
         local day = 86400000
         redis.call('ZREMRANGEBYSCORE', sends, '-inf', now - day)
-        
+
         local function windowDelay(window, limit)
             local cutoff = '(' .. (now - window)
             local count = redis.call('ZCOUNT', sends, cutoff, '+inf')
@@ -27,7 +27,7 @@ final class SendCodeLimiter
             local entry = redis.call('ZRANGEBYSCORE', sends, cutoff, '+inf', 'WITHSCORES', 'LIMIT', count - limit, 1)
             return tonumber(entry[2]) + window - now
         end
-        
+
         local wait = math.max(
             redis.call('PTTL', cooldown),
             redis.call('PTTL', pin),
@@ -37,7 +37,7 @@ final class SendCodeLimiter
         if wait > 0 then
             return math.ceil(wait / 1000)
         end
-        
+
         redis.call('SET', cooldown, '1', 'EX', ARGV[1])
         redis.call('ZADD', sends, now, ARGV[4])
         redis.call('PEXPIRE', sends, day)
