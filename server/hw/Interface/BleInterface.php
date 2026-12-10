@@ -8,16 +8,17 @@ namespace hw\Interface;
 interface BleInterface
 {
     /**
-     * Returns whether BLE is enabled.
+     * Applies the BLE configuration.
      *
-     * @return bool True if BLE is enabled, false otherwise.
+     * @param bool $enabled Whether BLE is enabled.
+     * @param array $settings BLE settings for the selected model.
      */
-    public function isBleEnabled(): bool;
+    public function configureBle(bool $enabled, array $settings): void;
 
     /**
-     * Enables or disables BLE.
+     * Returns the current BLE configuration.
      *
-     * @param bool $enabled True to enable BLE, false to disable.
+     * @return array{enabled: bool, settings: array} BLE switch and model-specific settings.
      */
-    public function setBleEnabled(bool $enabled): void;
+    public function getBleConfig(): array;
 }

@@ -9,28 +9,40 @@ use hw\Interface\BleInterface;
  */
 class rv3434 extends rubetek implements BleInterface
 {
+    public function configureBle(bool $enabled, array $settings): void
+    {
+        $config = $this->apiCall('/settings/ble');
+
+        $config['enable'] = $enabled;
+        $config['mark']['distance']['enable'] = $settings['tagProximity'];
+        $config['mark']['button']['enable'] = $settings['tagButton'];
+        $config['app']['distance']['enable'] = $settings['appProximity'];
+        $config['app']['button']['enable'] = $settings['appButton'];
+        $config['triggered_rssi']['distance'] = $settings['proximityRssi'];
+        $config['triggered_rssi']['button'] = $settings['buttonRssi'];
+
+        $this->apiCall('/settings/ble', 'PATCH', $config);
+    }
+
+    public function getBleConfig(): array
+    {
+        $config = $this->apiCall('/settings/ble');
+
+        return [
+            'enabled' => $config['enable'],
+            'settings' => [
+                'tagProximity' => $config['mark']['distance']['enable'],
+                'tagButton' => $config['mark']['button']['enable'],
+                'appProximity' => $config['app']['distance']['enable'],
+                'appButton' => $config['app']['button']['enable'],
+                'proximityRssi' => $config['triggered_rssi']['distance'],
+                'buttonRssi' => $config['triggered_rssi']['button'],
+            ],
+        ];
+    }
+
     public function getDisplayTextLinesCount(): int
     {
         return 3;
-    }
-
-    public function isBleEnabled(): bool
-    {
-        return $this->apiCall('/settings/ble')['enable'];
-    }
-
-    public function setBleEnabled(bool $enabled): void
-    {
-        $settings = $this->apiCall('/settings/ble');
-
-        $settings['enable'] = $enabled;
-        $settings['mark']['button']['enable'] = false;
-        $settings['mark']['distance']['enable'] = false;
-        $settings['app']['button']['enable'] = true;
-        $settings['app']['distance']['enable'] = true;
-        $settings['triggered_rssi']['distance'] = -58;
-        $settings['triggered_rssi']['button'] = -116;
-
-        $this->apiCall('/settings/ble', 'PATCH', $settings);
     }
 }

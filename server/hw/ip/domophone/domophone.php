@@ -38,7 +38,7 @@ abstract class domophone extends ip
         ;
 
         if ($this instanceof BleInterface) {
-            $builder->addBleEnabled($this->isBleEnabled());
+            $builder->addBle(...$this->getBleConfig());
         }
 
         if ($this instanceof CmsLevelsInterface) {

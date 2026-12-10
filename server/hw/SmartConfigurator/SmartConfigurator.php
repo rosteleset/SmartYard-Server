@@ -39,7 +39,7 @@ class SmartConfigurator
         }
 
         $sectionMethodMapping = [
-            'bleEnabled' => 'setBleEnabled',
+            'ble' => 'configureBle',
             'cmsLevels' => 'setCmsLevels',
             'cmsModel' => 'setCmsModel',
             'displayText' => 'setDisplayText',
