@@ -4853,7 +4853,7 @@
              * @inheritDoc
              */
             function removeFlatPlateNumber($flatId, $number, $countryCode = 'ru') {
-                if (!checkInt($flatId) || !trim((string)$number)) {
+                if (!checkInt($flatId) || trim((string)$number) === '') {
                     return false;
                 }
 

@@ -11,6 +11,7 @@
  *
  * @apiBody {integer} flatId flat identifier
  * @apiBody {String} number license plate number
+ * @apiBody {String} [countryCode="ru"] two-letter country code in lowercase
  */
 
 auth();
@@ -27,21 +28,16 @@ if (!$f) {
 }
 
 // check number parameter
-$number = (string)@$postdata['number'];
-if (!$number) {
+$number = $postdata['number'] ?? null;
+if (!is_string($number) || trim($number) === '') {
     response(422);
 }
 
-$number = trim($number);
-
-// convert and validate license plate number
 require_once __DIR__ . "/helpers/converters.php";
-$number = toLatin($number);
-if (!isValidPlateNumber($number)) {
-    response(422, false, i18n("mobile.invalidPlateNumber"));
-}
+$number = toLatin(trim($number));
+$country_code = strtolower(trim((string)($postdata['countryCode'] ?? 'ru'))) ?: 'ru';
 
 $households = loadBackend("households");
-$households->removeFlatPlateNumber($flat_id, $number);
+$households->removeFlatPlateNumber($flat_id, $number, $country_code);
 
 response(204);
