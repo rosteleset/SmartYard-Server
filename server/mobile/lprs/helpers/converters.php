@@ -28,7 +28,7 @@ function isValidPlateNumber(string $number, string $countryCode = 'ru'): bool {
             $regex = '/^[ABCEHKMOPTXY][0-9]{3}[ABCEHKMOPTXY]{2}[0-9]{2,3}$/';
             return preg_match($regex, $number) === 1;
         case 'by':
-            $regex = '/^[0-9]{4}[ABCEHIKMOPTX]{2}[0-9]$/';
+            $regex = '/^([0-9]{4}[ABCEHIKMOPTX]{2}[0-9]|[ABCEHIKMOPTX]{2}[0-9]{5})$/';
             return preg_match($regex, $number) === 1;
         case 'am':
             $regex = '/^[0-9]{2,3}[A-Z]{2}[0-9]{2,3}$/';
