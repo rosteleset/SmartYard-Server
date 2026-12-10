@@ -90,7 +90,7 @@ class DomophoneDbConfigCollector implements DbConfigCollectorInterface
     public function collectConfig(): array
     {
         if ($this->device instanceof BleInterface) {
-            $this->addBleEnabled();
+            $this->addBle();
         }
 
         if ($this->device instanceof DisplayTextInterface) {
@@ -229,13 +229,21 @@ class DomophoneDbConfigCollector implements DbConfigCollectorInterface
     }
 
     /**
-     * Add the BLE status to the intercom configuration.
+     * Add the BLE status and model-specific settings to the intercom configuration.
      *
      * @return void
      */
-    private function addBleEnabled(): void
+    private function addBle(): void
     {
-        $this->builder->addBleEnabled($this->domophoneData['bleEnabled']);
+        $fields = $this->domophoneData['json']['ble']['fields'] ?? [];
+        $saved = (array)($this->domophoneData['bleConfig'] ?? []);
+        $settings = [];
+
+        foreach ($fields as $name => $field) {
+            $settings[$name] = $saved[$name] ?? $field['default'];
+        }
+
+        $this->builder->addBle($this->domophoneData['bleEnabled'], $settings);
     }
 
     /**

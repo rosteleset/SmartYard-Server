@@ -58,14 +58,15 @@ class DomophoneConfigurationBuilder extends ConfigurationBuilder
     }
 
     /**
-     * Add the BLE status to the intercom configuration.
+     * Add the BLE settings to the intercom configuration.
      *
-     * @param bool $enabled True to enable BLE, false to disable.
+     * @param bool $enabled Whether BLE is enabled.
+     * @param array $settings BLE settings for the selected model.
      * @return self
      */
-    public function addBleEnabled(bool $enabled): self
+    public function addBle(bool $enabled, array $settings): self
     {
-        $this->config['bleEnabled'] = $enabled;
+        $this->config['ble'] = compact('enabled', 'settings');
         return $this;
     }
 
