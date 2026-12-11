@@ -81,6 +81,11 @@
             response(201, ["id" => $plogDoorOpen]);
 
         case $events['OPEN_BY_BLE']:
+            $ble = loadBackend('ble');
+            if ($ble) {
+                $ble->markKeySeen($detail);
+            }
+
             $plogDoorOpen = $plog->addDoorOpenData($date, $ip, $subId, $event, $door, $detail);
 
             // paranoidEvent (pushes)

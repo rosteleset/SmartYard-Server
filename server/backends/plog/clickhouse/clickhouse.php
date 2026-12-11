@@ -770,20 +770,14 @@
             //получение списка flat_id по BLE-ключу на домофоне
             private function getFlatIdByBleKey($ble_key, $domophone_id) {
                 $ble = loadBackend('ble');
-                $subscriber_id = $ble ? $ble->findSubscriberIdByKey($ble_key) : null;
-                if ($subscriber_id === null) {
+                $key_flat_ids = $ble ? $ble->findFlatIdsByKey($ble_key) : [];
+                if (!$key_flat_ids) {
                     return [];
                 }
 
                 $households = loadBackend('households');
-                $subscribers = $households->getSubscribers('id', $subscriber_id, ['withoutHouses']);
-                if (empty($subscribers[0]['flats'])) {
-                    return [];
-                }
-
-                $flats1 = array_map('self::getFlatId', $subscribers[0]['flats']);
-                $flats2 = array_map('self::getFlatId', $households->getFlats('domophoneId', $domophone_id));
-                return array_intersect($flats1, $flats2);
+                $intercom_flat_ids = array_map('self::getFlatId', $households->getFlats('domophoneId', $domophone_id));
+                return array_intersect($key_flat_ids, $intercom_flat_ids);
             }
 
             //получение списка flat_id по коду открытия на устройстве

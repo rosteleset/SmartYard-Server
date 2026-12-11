@@ -11,14 +11,14 @@ use Exception;
 abstract class ble extends backend
 {
     /**
-     * Returns the ID of the subscriber who owns the BLE key.
+     * Returns the apartments associated with a BLE key.
      *
-     * @param string $key BLE key in the format returned by getKeys().
-     * @return int|null Subscriber ID, or null if no unique owner is known.
+     * @param string $key BLE key reported by the intercom.
+     * @return list<int> Apartment IDs, or an empty list if no apartments can be identified.
      */
-    public function findSubscriberIdByKey(string $key): ?int
+    public function findFlatIdsByKey(string $key): array
     {
-        return null;
+        return [];
     }
 
     /**
@@ -31,6 +31,16 @@ abstract class ble extends backend
     public function getMobileKeys(int $subscriberId): array
     {
         return $this->getKeys($subscriberId);
+    }
+
+    /**
+     * Records when the intercom last reported a BLE key.
+     *
+     * @param string $key BLE key reported by the intercom.
+     * @return void
+     */
+    public function markKeySeen(string $key): void
+    {
     }
 
     /**
