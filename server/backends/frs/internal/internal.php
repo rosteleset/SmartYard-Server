@@ -58,9 +58,9 @@
             }
 
             private function getAuthToken($base_url) {
-                $s = $this->servers();
-                foreach ($s as $server) {
-                    if ($server[self::FRS_BASE_URL] === $base_url && isset($server[self::P_AUTH_TOKEN])) {
+                $base_url = rtrim($base_url, "/");
+                foreach ($this->servers() as $server) {
+                    if (rtrim($server[self::FRS_BASE_URL], "/") === $base_url && isset($server[self::P_AUTH_TOKEN])) {
                         return $server[self::P_AUTH_TOKEN];
                     }
                 }
@@ -304,7 +304,7 @@
 
                 $period = $this->config['backends']['frs']['cron_clear_expired_license_plate_numbers'] ?? "5min";
                 if ($part === $period) {
-                    $result = $this->removeExpiredLicensePlateNumbers();
+                    $result = $this->removeExpiredLicensePlateNumbers() && $result;
                 }
 
                 return $result;
@@ -830,15 +830,40 @@
             }
 
             private function syncData(): bool {
-                if (!is_array($this->servers())) {
+                $servers = $this->servers();
+                if (!is_array($servers)) {
                     echo("frs section is incorrect." . PHP_EOL);
                     return false;
+                }
+
+                $defaultsOk = true;
+                foreach ($servers as $index => $server) {
+                    $api = $server[self::API_TYPE] ?? null;
+                    $config = $server[self::FRS_DEFAULT_CONFIG] ?? [];
+                    if ($config === [] || !in_array($api, [self::API_FRS, self::API_LPRS], true)) {
+                        continue;
+                    }
+                    if (!is_array($config) || array_is_list($config)) {
+                        error_log("backends.frs.servers[$index].defaultConfig must be a JSON object");
+                        $defaultsOk = false;
+                        continue;
+                    }
+
+                    $url = $server[self::FRS_BASE_URL];
+                    $response = $api === self::API_FRS
+                        ? $this->apiCallFrs($url, self::M_SET_STREAM_DEFAULT_CONFIG, $config)
+                        : $this->apiCallLprs($url, self::M_SET_STREAM_DEFAULT_CONFIG, $config);
+                    $code = $response[self::P_CODE] ?? 500;
+                    if ($code != 204) {
+                        error_log(self::M_SET_STREAM_DEFAULT_CONFIG . " failed for backends.frs.servers[$index] ($api), code $code");
+                        $defaultsOk = false;
+                    }
                 }
 
                 $r1 = $this->syncDataFrs();
                 $r2 = $this->syncDataLprs();
 
-                return $r1 && $r2;
+                return $defaultsOk && $r1 && $r2;
             }
 
             private function removeExpiredLicensePlateNumbers(): bool {

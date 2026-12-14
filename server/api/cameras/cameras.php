@@ -39,7 +39,7 @@
                 $response = [
                     "cameras" => $cameras->getCameras(@$params["by"] ?: false, @$params["query"] ?: false, true),
                     "models" => $configs->getCamerasModels(),
-                    "frsServers" => $frs ? $frs->servers() : [],
+                    "frsServers" => $frs ? $frs->clientServers() : [],
                     "tree" => $households ? $households->getTree() : "unavailable",
                 ];
 

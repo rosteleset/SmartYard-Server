@@ -347,6 +347,9 @@
 
             "cron_clear_expired_license_plate_numbers": "5min",
 
+            // Each sync sends defaultConfig for explicit frs and lprs entries. Camera settings take precedence.
+            // FALPRS keeps omitted keys. Set a key to null to reset it.
+            // See FRSDefaultVStreamConfig and LPRSDefaultVStreamConfig under Schemas at https://rosteleset.github.io/falprs/
             "servers": [
                 {
                     // API type for FALPRS. One of: frs, lprs.
@@ -359,7 +362,9 @@
 
                     // Optional authorization token for FALPRS project (taken from table vstream_groups if you use more than one video stream group).
                     // By default this option is not needed.
-                    // "authToken": "..."
+                    // "authToken": "...",
+
+                    // "defaultConfig": { "face-confidence": 0.8 },
 
                     // Similarity threshold for face clustering. Must be in the range [0.0, 1.0]. Applies to FALPRS version 1.1.0 or later. The default value is 0.5.
                     "face_clustering_similarity_threshold": 0.5
@@ -371,11 +376,13 @@
                     "title": "LPRS server",
 
                     // URL for API calls
-                    "url": "http://127.0.0.1:9051/lprs/api/"
+                    "url": "http://127.0.0.1:9051/lprs/api/",
 
                     // Optional authorization token for FALPRS project (taken from table vstream_groups if you use more than one video stream group)
                     // By default this option is not needed.
-                    // "authToken": "..."
+                    // "authToken": "...",
+
+                    // "defaultConfig": { "min-plate-height": 25 },
                 },
             ],
         },

@@ -31,7 +31,7 @@
                 $frs = loadBackend("frs");
 
                 $sections = [
-                    "FRSServers" => $frs->servers(),
+                    "FRSServers" => $frs->clientServers(),
                 ];
 
                 return api::ANSWER($sections, ($sections !== false) ? "sections" : false);

@@ -84,6 +84,7 @@
             const CAMERA_CREDENTIALS = "credentials";
             const CAMERA_FRS = "frs";
             const FRS_BASE_URL = "url";
+            const FRS_DEFAULT_CONFIG = "defaultConfig";
             const FRS_STREAMS = "streams";
             const FRS_ALL_FACES = "allFaces";
             const FRS_FACES = "faces";
@@ -113,6 +114,14 @@
              */
 
             abstract public function servers();
+
+            public function clientServers() {
+                $servers = $this->servers();
+                foreach ($servers as &$server) {
+                    unset($server[self::FRS_DEFAULT_CONFIG]);
+                }
+                return $servers;
+            }
 
             abstract public function getServerByUrl($base_url);
 
