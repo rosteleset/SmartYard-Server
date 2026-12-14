@@ -4457,6 +4457,13 @@
             click: function () {
                 modules.addresses.broadcast.open("houseId", params.houseId);
             },
+        },
+        {
+            title: i18n("addresses.generateHouseBleKeys"),
+            available: Boolean(modules.addresses.subscriberBle?.canGenerateHouseKeys()),
+            click: function () {
+                modules.addresses.subscriberBle.openHouse(params.houseId);
+            },
         }]);
 
         modules.addresses.houses.renderHouse(params.houseId);
