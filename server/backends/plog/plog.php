@@ -52,6 +52,15 @@
             const PREVIEW_DVR = 1;
             const PREVIEW_FRS = 2;
 
+            public static function addAppOpeningDetails(array &$event, mixed $phones): void {
+                if (!empty($phones->user_phone)) {
+                    $event['detailX']['phone'] = strval($phones->user_phone);
+                }
+                if (($phones->open_method ?? null) === 'qr') {
+                    $event['detailX']['openMethod'] = 'qr';
+                }
+            }
+
             /**
              * Получить список дней с событиями
              * @param int $flat_id идентификатор квартиры

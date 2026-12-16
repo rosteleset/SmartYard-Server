@@ -16,8 +16,10 @@
      * 401 неверный код подтверждения
      * 404 запрос не найден
      * 422 неверный формат данных
+     * 500 не удалось обновить токен устройства
      *
      * @apiSuccess {String} accessToken токен авторизации
+     * @apiSuccess {Number} deviceId положительный идентификатор устройства (data.deviceId)
      * @apiSuccess {Object[]} names фамилия, имя, отчество
      * @apiSuccess {String} names.last фамилия
      * @apiSuccess {String} names.name имя
@@ -68,51 +70,8 @@
             } else {
                 $redis->del("USERPIN:" . $user_phone);
                 $redis->del("USERPIN:ATTEMPTS:" . $user_phone);
-                $token = GUIDv4();
-                $subscribers = $households->getSubscribers("mobile", $user_phone);
-                $devices = false;
-                $subscriber_id = false;
-                $names = [ "name" => "", "patronymic" => "", "last" => "" ];
-                if ($subscribers) {
-                    $subscriber = $subscribers[0];
-                    $subscriber_id = $subscriber["subscriberId"];
-                    $names = ["name" => $subscriber["subscriberName"], "patronymic" => $subscriber["subscriberPatronymic"], "last" => $subscriber["subscriberLast"]];
-                    $devices = $households->getDevices("subscriber", $subscriber_id);
-                } else {
-                    $canAdd = $config["backends"]["households"]["self_registering"] ?? true;
-
-                    if ($canAdd) {
-                        $subscriber_id = $households->addSubscriber($user_phone);
-                    } else {
-                        response(403, [
-                            "error" => i18n("mobile.contactProviderForAdding"),
-                        ]);
-                    }
-                }
-
-                if ($devices) {
-                    $filteredDevices = array_filter($devices, function ($device) use ($device_token) {
-                        return $device['deviceToken'] === $device_token;
-                    });
-                    $device = reset($filteredDevices);
-                    if ($device) {
-                        $households->modifyDevice($device["deviceId"], [ "authToken" => $token ]);
-                    } else {
-                        if (!$households->addDevice($subscriber_id, $device_token, $platform, $token)) {
-                            response(403, [
-                                "error" => i18n("mobile.overLimit"),
-                            ]);
-                        }
-                    }
-                } else {
-                    if (!$households->addDevice($subscriber_id, $device_token, $platform, $token)) {
-                        response(403, [
-                            "error" => i18n("mobile.overLimit"),
-                        ]);
-                    }
-                }
-
-                response(200, ['accessToken' => $token, 'names' => $names]);
+                require_once __DIR__ . "/../helpers/finishLogin.php";
+                mobile_finish_login($households, $user_phone, $device_token, $platform);
             }
         }
     } else {

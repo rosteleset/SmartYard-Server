@@ -4,6 +4,9 @@ use backends\{
     frs\frs,
     plog\plog,
 };
+use function internal\frs\notifyAfterRecognition;
+
+require_once __DIR__ . '/notification.php';
 
 $frs = loadBackend("frs");
 $households = loadBackend("households");
@@ -62,8 +65,7 @@ foreach ($entrances as $entrance) {
             if ($plog) {
                 $plog->addDoorOpenDataById(time(), $domophone_id, plog::EVENT_OPENED_BY_FACE, $domophone_output, $face_id . "|" . $event_id);
 
-                $entrance_id = $entrance["entranceId"];
-                $households->paranoidEvent($entrance_id, "face", $face_id);
+                notifyAfterRecognition($entrance["entranceId"], "face", $face_id, (int)$camera_id, $event_id);
             }
         }
     } catch (Throwable $e) {

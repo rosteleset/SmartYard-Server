@@ -3,7 +3,7 @@
     /**
      * @api {post} /mobile/address/getAddressList получить список адресов на главный экран
      * @apiVersion 1.0.0
-     * @apiDescription **не готов**
+     * @apiDescription При HTTP 200 и 204 заголовок ответа `RBT-Device-Id` содержит числовой идентификатор устройства текущей сессии.
      *
      * @apiGroup Address
      *
@@ -138,6 +138,7 @@
     }
     $result = array_values($houses);
 
+    header("RBT-Device-Id: " . (int)$device["deviceId"]);
     if (count($result)) {
         response(200, $result);
     } else {

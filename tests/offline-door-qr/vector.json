@@ -1,0 +1,10 @@
+{
+  "accessToken": "01234567-89ab-4cde-8fed-cba987654321",
+  "deviceId": 43,
+  "issuedAt": 1797411600,
+  "nonce": "000102030405060708090a0b0c0d0e0f",
+  "keyHex": "6473da1f26915be08973969ea3dbc7977b3096c1ff833f5448fbc2b124e13131",
+  "message": "rbt-qr-v1.43.1797411600.000102030405060708090a0b0c0d0e0f",
+  "mac": "OiCwa84DOrtAtiwHZV_BY3p7s-w85g9o0fdDyzEBiL4",
+  "qr": "rbt-qr-v1.43.1797411600.000102030405060708090a0b0c0d0e0f.OiCwa84DOrtAtiwHZV_BY3p7s-w85g9o0fdDyzEBiL4"
+}

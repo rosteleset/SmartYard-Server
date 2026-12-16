@@ -660,6 +660,7 @@
     "plogPreviewFalprs": "Snapshot obtained from FALPRS",
     "plogPreviewDvr": "Snapshot obtained from the media server",
     "plogOpened": "Door opened",
+    "plogQrCode": "QR code",
     "plogNotOpened": "Door not opened",
     "plogPreviewMissing": "Snapshot unavailable",
     "plogNoPreview": "no photo",

@@ -593,7 +593,7 @@
             case 10:
                 return detail.key || "";
             case 4:
-                return detail.phone || "";
+                return (detail.phone || "") + (detail.openMethod === "qr" ? " (" + i18n("addresses.plogQrCode") + ")" : "");
             case 5:
                 return detail.faceId || "";
             case 6:

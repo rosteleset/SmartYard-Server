@@ -15,8 +15,16 @@
 
             //private methods
 
-            private function camshotUrl($cam): string {
-                return $this->config["api"]["internal"] . "/frs/camshot/" . $cam[self::CAMERA_ID];
+            private function streamUrls($streamId, bool $isFalprs): array {
+                $base = rtrim($this->config["api"]["internal"], "/") . "/frs";
+                $urls = [
+                    self::P_URL => "$base/camshot/$streamId",
+                    self::P_CALLBACK_URL => "$base/callback?stream_id=$streamId",
+                ];
+                if ($isFalprs) {
+                    $urls[self::P_CALLBACK_BARCODES] = "$base/callback_qr";
+                }
+                return $urls;
             }
 
             /**
@@ -122,10 +130,6 @@
                 }
             }
 
-            private function callbackFrs($cam): string {
-                return $this->config["api"]["internal"] . "/frs/callback?stream_id=" . $cam[self::CAMERA_ID];
-            }
-
             private function addFaceFrs($data, $event_uuid) {
                 $query = "select face_id from frs_faces where face_id = :face_id";
                 $r = $this->db->get($query, [":face_id" => $data[self::P_FACE_ID]], [], [self::PDO_SINGLIFY]);
@@ -171,11 +175,13 @@
              */
 
             public function addStreamFrs($cam, array $faces = [], array $params = []) {
-                $method_params = [
-                    self::P_STREAM_ID => $cam[self::CAMERA_ID],
-                    self::P_URL => $this->camshotUrl($cam),
-                    self::P_CALLBACK_URL => $this->callbackFrs($cam)
-                ];
+                $streamId = $cam[self::CAMERA_ID];
+                $server = $this->getServerByUrl($cam[self::CAMERA_FRS]);
+                $isFalprs = ($server[self::API_TYPE] ?? null) === self::API_FRS;
+                $method_params = [self::P_STREAM_ID => $streamId] + $this->streamUrls($streamId, $isFalprs);
+                if ($isFalprs && !empty($cam["ext"])) {
+                    $method_params[self::P_CONFIG] = $cam["ext"];
+                }
                 if ($faces)
                     $method_params[self::P_FACE_IDS] = $faces;
                 if ($params)
@@ -422,12 +428,13 @@
                 //syncing all faces
                 $frs_all_faces = [];
 
-                $frs_urls = [];
+                $falprsByUrl = [];
                 $rbt_all_data = [];
                 foreach ($frs_servers as $frs_server) {
-                    $frs_urls[] = $frs_server[self::FRS_BASE_URL];
-                    $rbt_all_data[$frs_server[self::FRS_BASE_URL]] = [];
-                    $all_faces = $this->apiCallFrs($frs_server[self::FRS_BASE_URL], self::M_LIST_ALL_FACES, null);
+                    $base_url = $frs_server[self::FRS_BASE_URL];
+                    $falprsByUrl[$base_url] = ($frs_server[self::API_TYPE] ?? null) === self::API_FRS;
+                    $rbt_all_data[$base_url] = [];
+                    $all_faces = $this->apiCallFrs($base_url, self::M_LIST_ALL_FACES, null);
                     if ($all_faces[self::P_CODE] > 204) {
                         echo("Call to API method " . self::M_LIST_ALL_FACES . " failed with result: " . $all_faces[self::P_CODE] . PHP_EOL);
                         return false;
@@ -497,10 +504,9 @@
                 }
 
                 $frs_all_data = [];
-                foreach ($frs_servers as $frs_server) {
-                    $api_type = $frs_server[frs::API_TYPE] ?? null;
-                    $frs_all_data[$frs_server[self::FRS_BASE_URL]] = [];
-                    $streams = $this->apiCallFrs($frs_server[self::FRS_BASE_URL], self::M_LIST_STREAMS, null);
+                foreach ($falprsByUrl as $base_url => $isFalprs) {
+                    $frs_all_data[$base_url] = [];
+                    $streams = $this->apiCallFrs($base_url, self::M_LIST_STREAMS, null);
                     if ($streams[self::P_CODE] > 204) {
                         echo("Call to API method " . self::M_LIST_STREAMS . " failed with result: " . $streams[self::P_CODE] . PHP_EOL);
                         return false;
@@ -508,24 +514,20 @@
                     if ($streams && isset($streams[self::P_DATA]) && is_array($streams[self::P_DATA]))
                         foreach ($streams[self::P_DATA] as $item)
                         {
-                            if (array_key_exists(self::P_FACE_IDS, $item)) {
-                                sort($item[self::P_FACE_IDS], SORT_NUMERIC);
-                                $frs_all_data[$frs_server[self::FRS_BASE_URL]][$item[self::P_STREAM_ID]][self::P_FACE_IDS] = $item[self::P_FACE_IDS];
-                            } else {
-                                $frs_all_data[$frs_server[self::FRS_BASE_URL]][$item[self::P_STREAM_ID]][self::P_FACE_IDS] = [];
-                            }
-
-                            if ($api_type === frs::API_FRS) {
-                                if (array_key_exists(self::P_URL, $item)) {
-                                    $frs_all_data[$frs_server[self::FRS_BASE_URL]][$item[self::P_STREAM_ID]][self::P_URL] = $item[self::P_URL];
+                            $faces = $item[self::P_FACE_IDS] ?? [];
+                            sort($faces, SORT_NUMERIC);
+                            $stream = [self::P_FACE_IDS => $faces];
+                            if ($isFalprs) {
+                                foreach ([self::P_URL, self::P_CALLBACK_URL, self::P_CALLBACK_BARCODES] as $key) {
+                                    if (isset($item[$key])) {
+                                        $stream[$key] = $item[$key];
+                                    }
                                 }
-                                if (array_key_exists(self::P_CALLBACK_URL, $item)) {
-                                    $frs_all_data[$frs_server[self::FRS_BASE_URL]][$item[self::P_STREAM_ID]][self::P_CALLBACK_URL] = $item[self::P_CALLBACK_URL];
-                                }
-                                if (array_key_exists(self::P_CONFIG, $item)) {
-                                    $frs_all_data[$frs_server[self::FRS_BASE_URL]][$item[self::P_STREAM_ID]][self::P_CONFIG] = $item[self::P_CONFIG];
+                                if (!empty($item[self::P_CONFIG])) {
+                                    $stream[self::P_CONFIG] = $item[self::P_CONFIG];
                                 }
                             }
+                            $frs_all_data[$base_url][$item[self::P_STREAM_ID]] = $stream;
                         }
                 }
 
@@ -553,17 +555,14 @@
                     foreach ($rbt_data as $item) {
                         $frs_base_url = $item['frs'];
 
-                        if (!in_array($frs_base_url, $frs_urls))
+                        if (!isset($rbt_all_data[$frs_base_url]))
                             continue;
 
                         $stream_id = $item['camera_id'];
-                        $rbt_all_data[$frs_base_url][$stream_id][self::P_FACE_IDS] = [];
+                        $rbt_all_data[$frs_base_url][$stream_id] = [self::P_FACE_IDS => []];
 
-                        $frs_server = $this->getServerByUrl($frs_base_url);
-                        $api_type = $frs_server[frs::API_TYPE] ?? null;
-                        $rbt_all_data[$frs_base_url][$stream_id][self::P_URL] = $this->config["api"]["internal"] . "/frs/camshot/" . $stream_id;
-                        $rbt_all_data[$frs_base_url][$stream_id][self::P_CALLBACK_URL] = $this->config["api"]["internal"] . "/frs/callback?stream_id=" . $stream_id;
-                        if ($api_type === frs::API_FRS) {
+                        if ($falprsByUrl[$frs_base_url]) {
+                            $rbt_all_data[$frs_base_url][$stream_id] += $this->streamUrls($stream_id, true);
                             $config = null;
                             if (isset($item['rc_area']) && $item['rc_area'] !== "null") {
                                 $area = json_decode($item['rc_area'], true);
@@ -640,7 +639,7 @@
 
                         $frs_base_url = $item['frs'];
 
-                        if (!in_array($frs_base_url, $frs_urls))
+                        if (!isset($rbt_all_data[$frs_base_url]))
                             continue;
 
                         $stream_id = $item['camera_id'];
@@ -663,23 +662,11 @@
                     );
                     foreach ($diff_streams as $stream_id => $stream_data) {
                         if (array_key_exists($stream_id, $data)) {
-                            $method_params = [
-                                self::P_STREAM_ID => $stream_id,
-                            ];
-                            if (isset($data[$stream_id][self::P_URL])) {
-                                $method_params[self::P_URL] = $data[$stream_id][self::P_URL];
+                            $method_params = [self::P_STREAM_ID => $stream_id] + $data[$stream_id];
+                            // Legacy FRS can omit URLs from listStreams, so only send them on registration.
+                            if (!$falprsByUrl[$base_url]) {
+                                $method_params += $this->streamUrls($stream_id, false);
                             }
-                            if (isset($data[$stream_id][self::P_CALLBACK_URL])) {
-                                $method_params[self::P_CALLBACK_URL] = $data[$stream_id][self::P_CALLBACK_URL];
-                            }
-                            $faces = $data[$stream_id][self::P_FACE_IDS] ?? null;
-                            if (isset($faces)) {
-                                $method_params[self::P_FACE_IDS] = $faces;
-                            }
-                            if (isset($data[$stream_id][self::P_CONFIG])) {
-                                $method_params[self::P_CONFIG] = $data[$stream_id][self::P_CONFIG];
-                            }
-
                             $this->apiCallFrs($base_url, self::M_ADD_STREAM, $method_params);
                         }
                     }

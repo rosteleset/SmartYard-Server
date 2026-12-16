@@ -74,7 +74,10 @@
              * @inheritDoc
              */
 
-            public function getCamshot($domophone_id, $output, $date, $event_id = false, $number = "", $camera_id = null, $event_uuid = "") {
+            public function getCamshot(
+                $domophone_id, $output, $date, $event_id = false, $number = "", $camera_id = null,
+                $event_uuid = "", bool $is_qr = false
+            ) {
                 debugMsg("      Getting snapshot...");
 
                 $files = loadBackend('files');
@@ -93,41 +96,23 @@
                             if ($frs) {
                                 debugMsg("        Trying from FRS...");
                                 if ($number === "") {
-                                    if ($event_id === false) {
-                                        $response = $frs->bestQualityByDateFrs($cameras[0], $date, $event_uuid);
-                                    } else {
-                                        $response = $frs->bestQualityByEventIdFrs($cameras[0], $event_id, $event_uuid);
-                                    }
-
-                                    if ($response && $response[frs::P_CODE] == frs::R_CODE_OK && $response[frs::P_DATA]) {
-                                        $image_data = false;
-                                        $urlOfScreenshot = $response[frs::P_DATA][frs::P_SCREENSHOT] ?? $response[frs::P_DATA][frs::P_SCREENSHOT_URL] ?? "";
-                                        if (filter_var($urlOfScreenshot, FILTER_VALIDATE_URL, FILTER_FLAG_PATH_REQUIRED) !== false) {
-                                            $image_data = file_get_contents($urlOfScreenshot, false,
-                                                stream_context_create(["http" => ["timeout" => $this->http_timeout]]));
-                                        }
-                                        if ($image_data) {
-                                            $headers = implode("\n", $http_response_header);
-                                            $content_type = "image/jpeg";
-                                            if (preg_match_all("/^content-type\s*:\s*(.*)$/mi", $headers, $matches)) {
-                                                $content_type = end($matches[1]);
-                                            }
-                                            $camshot_data[self::COLUMN_IMAGE_UUID] = $files->toGUIDv4($files->addFile(
-                                                "camshot",
-                                                $files->contentsToStream($image_data),
-                                                [
-                                                    "contentType" => $content_type,
-                                                    "expire" => time() + $this->ttl_camshot_days * 86400,
-                                                    "storage" => $this->camshot_storage,
-                                                ]
-                                            ));
-                                            $camshot_data[self::COLUMN_PREVIEW] = self::PREVIEW_FRS;
-                                            $camshot_data[self::COLUMN_FACE] = [
-                                                frs::P_FACE_LEFT => $response[frs::P_DATA][frs::P_FACE_LEFT],
-                                                frs::P_FACE_TOP => $response[frs::P_DATA][frs::P_FACE_TOP],
-                                                frs::P_FACE_WIDTH => $response[frs::P_DATA][frs::P_FACE_WIDTH],
-                                                frs::P_FACE_HEIGHT => $response[frs::P_DATA][frs::P_FACE_HEIGHT],
-                                            ];
+                                    $frame = $frs->getSnapshotFrs(
+                                        $cameras[0], $event_id === false ? null : (int)$event_id, $is_qr,
+                                        $date, $event_uuid, $this->http_timeout
+                                    );
+                                    if ($files && $frame) {
+                                        $camshot_data[self::COLUMN_IMAGE_UUID] = $files->toGUIDv4($files->addFile(
+                                            "camshot",
+                                            $files->contentsToStream($frame['image']),
+                                            [
+                                                "contentType" => $frame['contentType'],
+                                                "expire" => time() + $this->ttl_camshot_days * 86400,
+                                                "storage" => $this->camshot_storage,
+                                            ]
+                                        ));
+                                        $camshot_data[self::COLUMN_PREVIEW] = self::PREVIEW_FRS;
+                                        if (!empty($frame['face'])) {
+                                            $camshot_data[self::COLUMN_FACE] = $frame['face'];
                                         }
                                     }
                                 } else {
@@ -238,7 +223,7 @@
                                             )
                                         );
                                     }
-                                    if (file_exists($filename)) {
+                                    if (is_file($filename) && filesize($filename) > 0) {
                                         $camshot_stream = fopen($filename, "rb");
                                         if (!$camshot_stream) {
                                             throw new \RuntimeException("Failed to open camshot file: $filename");
@@ -884,6 +869,9 @@
                 foreach ($result as $row) {
                     $event_data = [];
                     $event_id = false;
+                    $is_qr = false;
+                    $camera_id = null;
+                    $number = "";
                     $flat_list = [];
                     unset($face_id);
 
@@ -945,7 +933,19 @@
 
                     if ($event_type == self::EVENT_OPENED_BY_APP) {
                         $event_data[self::COLUMN_OPENED] = 1;
-                        $user_phone = $row['detail'];
+                        $details = explode('|', $row['detail'], 4);
+                        $is_qr = ($details[1] ?? null) === 'qr';
+                        $user_phone = $is_qr ? $details[0] : $row['detail'];
+                        if ($is_qr) {
+                            // Older queue entries contain only phone|qr and can still use the DVR.
+                            $camera_id = filter_var($details[2] ?? null, FILTER_VALIDATE_INT, [
+                                'options' => ['min_range' => 1, 'max_range' => 2147483647],
+                            ]) ?: null;
+                            if ($camera_id !== null) {
+                                $event_id = filter_var($details[3] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+                            }
+                            $event_data[self::COLUMN_PHONES]['open_method'] = 'qr';
+                        }
                         $event_data[self::COLUMN_PHONES]['user_phone'] = $user_phone;
                         $flat_list = $this->getFlatIdByUserPhone($user_phone, $domophone_id);
                         if (!$flat_list) {
@@ -973,7 +973,6 @@
                         }
                     }
 
-                    $camera_id = null;
                     if ($event_type == self::EVENT_OPENED_BY_VEHICLE) {
                         $event_data[self::COLUMN_OPENED] = 1;
                         $details = explode("|", $row['detail']);
@@ -991,7 +990,10 @@
                     }
 
                     //получение кадра события
-                    $image_data = $this->getCamshot($domophone_id, $output, $plog_date, $event_id, $number ?? "", $camera_id, $event_data[self::COLUMN_EVENT_UUID]);
+                    $image_data = $this->getCamshot(
+                        $domophone_id, $output, $plog_date, $event_id, $number, $camera_id,
+                        $event_data[self::COLUMN_EVENT_UUID], is_qr: $is_qr
+                    );
                     if ($image_data) {
                         if (isset($image_data[self::COLUMN_IMAGE_UUID])) {
                             $event_data[self::COLUMN_IMAGE_UUID] = $image_data[self::COLUMN_IMAGE_UUID];

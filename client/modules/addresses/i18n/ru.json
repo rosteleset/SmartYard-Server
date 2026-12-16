@@ -667,6 +667,7 @@
     "plogPreviewFalprs": "Снимок получен от FALPRS",
     "plogPreviewDvr": "Снимок получен от медиасервера",
     "plogOpened": "Дверь открыта",
+    "plogQrCode": "QR-код",
     "plogNotOpened": "Дверь не открыта",
     "plogPreviewMissing": "Снимок недоступен",
     "plogNoPreview": "нет фото",

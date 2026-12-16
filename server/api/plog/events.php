@@ -14,6 +14,8 @@
      * @apiQuery {String} day date Y-m-d
      *
      * @apiSuccess {Object[]} events
+     * @apiSuccess {String} [events.detailX.phone] Subscriber phone for app openings (event 4).
+     * @apiSuccess {String="qr"} [events.detailX.openMethod] Present only for QR openings (event 4).
      */
 
     namespace api\plog {
@@ -173,9 +175,7 @@
                             break;
 
                         case plog::EVENT_OPENED_BY_APP:
-                            if ($phones && $phones->user_phone) {
-                                $event["detailX"]["phone"] = strval($phones->user_phone);
-                            }
+                            plog::addAppOpeningDetails($event, $phones);
                             break;
 
                         case plog::EVENT_OPENED_BY_CODE:

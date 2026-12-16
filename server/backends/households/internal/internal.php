@@ -3190,13 +3190,22 @@
                     } while (true);
                 }
 
-                $deviceId = $this->db->insert("insert into houses_subscribers_devices (house_subscriber_id, device_token, platform, auth_token, registered, voip_enabled) values (:house_subscriber_id, :device_token, :platform, :auth_token, :registered, 1)", [
+                $deviceId = $this->db->get("
+                    insert into houses_subscribers_devices (house_subscriber_id, device_token, platform, auth_token, registered, voip_enabled)
+                    values (:house_subscriber_id, :device_token, :platform, :auth_token, :registered, 1)
+                    returning subscriber_device_id
+                ", [
                     "house_subscriber_id" => $subscriber,
-                    "device_token" => $deviceToken,
+                    "device_token" => trim($deviceToken),
                     "platform" => $platform,
                     "auth_token" => $authToken,
                     "registered" => time(),
-                ]);
+                ], [], ["fieldlify", "silent"]);
+
+                if ($deviceId <= 0) {
+                    error_log("Failed to create subscriber device");
+                    return false;
+                }
 
                 $flats = $this->db->get("select house_flat_id, role, flat, address_house_id from houses_flats_subscribers left join houses_flats using (house_flat_id) where house_subscriber_id = :house_subscriber_id",
                     [
@@ -3236,9 +3245,11 @@
                         return false;
                     }
 
-                    if ($this->db->modify("update houses_subscribers_devices set auth_token = :auth_token where subscriber_device_id = $deviceId", [ "auth_token" => $params["authToken"] ]) !== false) {
-                        $result++;
+                    if ($this->db->modify("update houses_subscribers_devices set auth_token = :auth_token where subscriber_device_id = $deviceId", [ "auth_token" => $params["authToken"] ], ["silent"]) !== 1) {
+                        setLastError("cantModifySubscriberDevice");
+                        return false;
                     }
+                    $result++;
                 }
 
                 if (array_key_exists("platform", $params)) {
@@ -3917,7 +3928,7 @@
              * @inheritDoc
              */
 
-            function paranoidEvent() {
+            function paranoidEvent(...$args) {
                 if ((@$this->config['mobile']['events_tracking'] ?: false) === false) {
                     return false;
                 }
@@ -3933,27 +3944,17 @@
                 // or (better?) [2-3 min delay]
                 // all from backends/plog/processEvents
 
-                if (func_num_args() == 3) {
-                    $entranceId = func_get_arg(0);
-                    $by = func_get_arg(1);
-                    $detail = func_get_arg(2);
+                $recognition = null;
+                if (count($args) === 3 || count($args) === 4) {
+                    [$entranceId, $by, $detail] = $args;
+                    $recognition = $args[3] ?? null;
                     $entrance = $this->getEntrance($entranceId);
-                } else
-                    if (func_num_args() == 5) {
-                        $entrances = $this->getEntrances("domophone", [
-                            "ip" => func_get_arg(0),
-                            "subId" => func_get_arg(1),
-                            "output" => func_get_arg(2),
-                        ]);
-
-                        if ($entrances) {
-                            $entrance = $entrances[0];
-                        } else {
-                            return false;
-                        }
-                        $by = func_get_arg(3);
-                        $detail = func_get_arg(4);
-                    }
+                } elseif (count($args) === 5) {
+                    [$ip, $subId, $output, $by, $detail] = $args;
+                    $entrance = $this->getEntrances("domophone", compact("ip", "subId", "output"))[0] ?? null;
+                } else {
+                    return false;
+                }
 
                 $addresses = loadBackend("addresses");
                 $isdn = loadBackend("isdn");
@@ -4129,6 +4130,11 @@
                 }
 
                 if ($paranoids) {
+                    $liveCameraId = $entrance['cameraId'];
+                    $camera = $this->getCameras("id", $recognition['cameraId'] ?? $liveCameraId)[0] ?? null;
+                    $snapshot = $camera ? $this->notificationSnapshot($camera, $recognition['eventId'] ?? null, $by === 'app') : null;
+                    $memfs = $snapshot ? loadBackend("memfs") : false;
+
                     foreach ($paranoids as $paranoid) {
                         $house = $addresses->getHouse($paranoid["houseId"]);
 
@@ -4140,23 +4146,16 @@
                             $l = false;
                         }
 
-                        $cameras = $this->getCameras("id", $entrance["cameraId"]);
-
                         $hash = md5(GUIDv4());
-
-                        if ($cameras && $cameras[0]) {
-                            $camerasBackend = loadBackend('cameras');
-                            $cameraId = $cameras[0]['cameraId'];
-
-                            $memfs = loadBackend("memfs");
-
+                        if ($snapshot) {
                             if ($memfs) {
-                                $memfs->putFile("shot_" . $hash, $camerasBackend->getSnapshot($cameraId));
+                                $memfs->putFile($hash, $snapshot);
                             } else {
-                                $this->redis->setex("shot_" . $hash, 15 * 60, $camerasBackend->getSnapshot($cameraId));
+                                $this->redis->setex("shot_" . $hash, 15 * 60, $snapshot);
                             }
-
-                            $this->redis->setex("live_" . $hash, 3 * 60, $cameraId);
+                        }
+                        if ($camera && $liveCameraId) {
+                            $this->redis->setex("live_" . $hash, 3 * 60, $liveCameraId);
                         }
 
                         $messageDetail = $paranoid["comments"] ?: $detail;
@@ -4183,6 +4182,21 @@
                         }
                     }
                 }
+            }
+
+            private function notificationSnapshot(array $camera, ?int $eventId, bool $isQr): ?string {
+                if ($eventId !== null) {
+                    try {
+                        $frs = loadBackend('frs');
+                        $frame = $frs ? $frs->getSnapshotFrs($camera, $eventId, $isQr) : null;
+                        if ($frame) {
+                            return $frame['image'];
+                        }
+                    } catch (\Throwable) {
+                        error_log("Failed to fetch recognition frame for event $eventId");
+                    }
+                }
+                return loadBackend('cameras')->getSnapshot($camera['cameraId']);
             }
 
             /**

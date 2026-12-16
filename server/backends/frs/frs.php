@@ -20,6 +20,7 @@
             const P_URL = "url";
             const P_FACE_IDS = "faces";
             const P_CALLBACK_URL = "callback";
+            const P_CALLBACK_BARCODES = "callbackBarcodes";
             const P_START = "start";
             const P_DATE = "date";
             const P_EVENT_ID = "eventId";
@@ -56,6 +57,7 @@
             //FRS method names
             const M_ADD_STREAM = "addStream";
             const M_BEST_QUALITY = "bestQuality";
+            const M_GET_BARCODE_EVENT = "getBarcodeEvent";
             const M_MOTION_DETECTION = "motionDetection";
             const M_REGISTER_FACE = "registerFace";
             const M_REMOVE_FACES = "removeFaces";
@@ -168,6 +170,55 @@
              */
 
             abstract public function bestQualityByEventIdFrs($cam, $event_id, string $event_uuid = "");
+
+            /**
+             * Fetch the recognition frame. Only journal entries without an event ID may use a face lookup by date.
+             * @return array{image: string, contentType: string, face?: array}|null
+             */
+            public function getSnapshotFrs(
+                array $camera, ?int $eventId, bool $isQr, ?int $date = null, string $eventUuid = '', ?int $timeout = null
+            ): ?array {
+                $serverUrl = $camera[self::CAMERA_FRS] ?? '';
+                if (!$serverUrl) {
+                    return null;
+                }
+                if ($isQr) {
+                    if (!$eventId || ($this->getServerByUrl($serverUrl)[self::API_TYPE] ?? null) !== self::API_FRS) {
+                        return null;
+                    }
+                    $response = $this->apiCallFrs($serverUrl, self::M_GET_BARCODE_EVENT, [self::P_EVENT_ID => $eventId]);
+                } elseif ($eventId !== null) {
+                    $response = $this->bestQualityByEventIdFrs($camera, $eventId, $eventUuid);
+                } elseif ($date !== null) {
+                    $response = $this->bestQualityByDateFrs($camera, $date, $eventUuid);
+                } else {
+                    return null;
+                }
+
+                if (($response[self::P_CODE] ?? null) != self::R_CODE_OK) {
+                    return null;
+                }
+                $data = $response[self::P_DATA] ?? [];
+                $url = $data[self::P_SCREENSHOT] ?? $data[self::P_SCREENSHOT_URL] ?? '';
+                if (!is_string($url) || !filter_var($url, FILTER_VALIDATE_URL, FILTER_FLAG_PATH_REQUIRED)
+                    || !in_array(strtolower(parse_url($url, PHP_URL_SCHEME)), ['http', 'https'], true)) {
+                    return null;
+                }
+                $timeout ??= $this->bconfig['http_timeout'] ?? 3;
+                $image = @file_get_contents($url, false, stream_context_create(['http' => ['timeout' => $timeout]]));
+                $info = $image ? @getimagesizefromstring($image) : false;
+                if (!$info) {
+                    return null;
+                }
+
+                $frame = ['image' => $image, 'contentType' => $info['mime']];
+                if (!$isQr) {
+                    $frame['face'] = array_intersect_key($data, array_flip([
+                        self::P_FACE_LEFT, self::P_FACE_TOP, self::P_FACE_WIDTH, self::P_FACE_HEIGHT,
+                    ]));
+                }
+                return $frame;
+            }
 
             /**
              * Register face by host's event data

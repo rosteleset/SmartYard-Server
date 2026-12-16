@@ -829,6 +829,7 @@
              * @param integer entranceId
              * @param string by
              * @param mixed detail
+             * @param array{cameraId: int, eventId: ?int} $recognition Optional recognition event for face or QR notifications.
              *
              * @return boolean
              */

@@ -30,6 +30,7 @@
      * @apiSuccess {string="t","f"} [-.detailX.opened] открыли или нет (1, 2)
      * @apiSuccess {string} [-.detailX.key] ключ (3, 10)
      * @apiSuccess {string} [-.detailX.phone] телефон (4)
+     * @apiSuccess {string="qr"} [-.detailX.openMethod] только при открытии по QR-коду (4)
      * @apiSuccess {string} [-.detailX.faceId] идентификатор лица (5+)
      * @apiSuccess {string} [-.detailX.code] код открытия (6)
      * @apiSuccess {string} [-.detailX.phoneFrom] телефон (7)
@@ -196,9 +197,7 @@
                         break;
 
                     case plog::EVENT_OPENED_BY_APP:
-                        if ($phones->user_phone) {
-                            $e_details['detailX']['phone'] = strval($phones->user_phone);
-                        }
+                        plog::addAppOpeningDetails($e_details, $phones);
                         break;
 
                     case plog::EVENT_OPENED_BY_FACE:
