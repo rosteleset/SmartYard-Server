@@ -1177,15 +1177,12 @@
                                     if (strpos($pattern, "Calling sip:") !== false) {
                                         $p1 = strpos($msg, $pattern);
                                         $p2 = strpos($msg, "@", $p1 + strlen($pattern));
-                                        $sip = substr($msg, $p1 + strlen($pattern), $p2 -$p1 - strlen($pattern));
-                                        if ($sip[0] == "1") {
-                                            //звонок с панели, имеющей КМС, доп. панели или калитки без префикса
-                                            //парсим flat_id
-                                            $p1 = strpos($msg, $pattern);
-                                            $p2 = strpos($msg, "@", $p1 + strlen($pattern));
-                                            $now_flat_id = intval(substr($msg, $p1 + strlen($pattern) + 1, $p2 -$p1 - strlen($pattern) - 1));
-                                        } else {
-                                            //звонок с префиксом, первые четыре цифры - префикс с лидирующими нулями, остальные - номер квартиры (калитка)
+                                        $sip = $p2 === false ? '' : substr($msg, $p1 + strlen($pattern), $p2 - $p1 - strlen($pattern));
+                                        $sipLength = strlen($sip);
+
+                                        if ($sipLength === 10 && $sip[0] === '1' && ctype_digit($sip)) {
+                                            $now_flat_id = intval(substr($sip, 1));
+                                        } elseif ($sipLength >= 5 && $sipLength <= 8 && ctype_digit($sip)) {
                                             $prefix = intval(substr($sip, 0, 4));
                                             $now_flat_number = intval(substr($sip, 4));
                                         }
