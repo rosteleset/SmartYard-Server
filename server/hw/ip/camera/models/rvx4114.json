@@ -1,0 +1,9 @@
+{
+    "title": "RUBETEK RVX-4114",
+    "vendor": "RUBETEK",
+    "model": "RVX-4114",
+    "version": false,
+    "eventServer": "rubetek",
+    "class": "rvx4114",
+    "useSmartConfigurator": true
+}
