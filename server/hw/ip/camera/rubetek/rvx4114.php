@@ -3,12 +3,19 @@
 namespace hw\ip\camera\rubetek;
 
 use hw\ip\camera\camera;
+use hw\ip\common\rubetek\Clients\{
+    JsonRpc\HttpJsonRpcClient,
+    Transport\Http,
+};
+use RuntimeException;
 
 /**
  * Rubetek RVX-4114 IP camera.
  */
 class rvx4114 extends camera
 {
+    private ?HttpJsonRpcClient $jsonRpcClient = null;
+
     public function configureEventServer(string $url): void
     {
         // TODO: Implement configureEventServer() method.
@@ -32,8 +39,14 @@ class rvx4114 extends camera
 
     public function getSysinfo(): array
     {
-        // TODO: Implement getSysinfo() method.
-        return [];
+        $info = $this->apiCall('get_device_info');
+
+        return [
+            'DeviceID' => $info['serial_number'] ?? null,
+            'DeviceModel' => $info['product'] ?? null,
+            'HardwareVersion' => $info['camera_hw'] ?? null,
+            'SoftwareVersion' => $info['camera_sw'] ?? null,
+        ];
     }
 
     public function reboot(): void
@@ -96,5 +109,33 @@ class rvx4114 extends camera
         $this->login = 'admin';
         $this->defaultPassword = 'admin';
         $this->apiPrefix = '/api';
+    }
+
+    private function apiCall(string $method, array|object|null $params = null): array
+    {
+        return $this->validateResult(
+            $method,
+            $this->getJsonRpcClient()->call($method, $params),
+        );
+    }
+
+    private function getJsonRpcClient(): HttpJsonRpcClient
+    {
+        return $this->jsonRpcClient ??= new HttpJsonRpcClient(
+            new Http($this->url . $this->apiPrefix, $this->login, $this->password),
+        );
+    }
+
+    private function validateResult(string $method, mixed $result): array
+    {
+        if (!is_array($result) || !isset($result['status']) || !is_string($result['status'])) {
+            throw new RuntimeException("RVX-4114 method $method returned an invalid result");
+        }
+
+        if ($result['status'] !== 'success') {
+            throw new RuntimeException("RVX-4114 method $method returned status {$result['status']}");
+        }
+
+        return $result;
     }
 }
