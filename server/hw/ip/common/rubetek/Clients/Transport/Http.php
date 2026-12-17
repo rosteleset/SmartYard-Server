@@ -10,7 +10,7 @@ use RuntimeException;
 final class Http
 {
     public function __construct(
-        private readonly string $url,
+        private readonly string $baseUrl,
         private readonly string $login,
         private readonly string $password,
         private readonly int    $timeout = 5,
@@ -18,22 +18,40 @@ final class Http
     {
     }
 
+    public function get(string $path, ?int $timeout = null): string
+    {
+        return $this->request($path, timeout: $timeout);
+    }
+
+    /**
+     * @param string[] $headers
+     */
+    public function post(string $path, string $body, array $headers = [], ?int $timeout = null): string
+    {
+        return $this->request($path, $body, $headers, $timeout);
+    }
+
     /**
      * @param string[] $headers
      * @throws RuntimeException If the request fails or returns a non-2xx status.
      */
-    public function post(string $body, array $headers = []): string
+    private function request(string $path, ?string $body = null, array $headers = [], ?int $timeout = null): string
     {
-        $ch = curl_init($this->url);
-        if ($ch === false || !curl_setopt_array($ch, [
-                CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
-                CURLOPT_HTTPAUTH => CURLAUTH_DIGEST,
-                CURLOPT_USERPWD => "$this->login:$this->password",
-                CURLOPT_TIMEOUT => $this->timeout,
-                CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_HTTPHEADER => $headers,
-                CURLOPT_POSTFIELDS => $body,
-            ])) {
+        $options = [
+            CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+            CURLOPT_HTTPAUTH => CURLAUTH_DIGEST,
+            CURLOPT_USERPWD => "$this->login:$this->password",
+            CURLOPT_TIMEOUT => $timeout ?? $this->timeout,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_HTTPHEADER => $headers,
+        ];
+
+        if ($body !== null) {
+            $options[CURLOPT_POSTFIELDS] = $body;
+        }
+
+        $ch = curl_init(rtrim($this->baseUrl, '/') . '/' . ltrim($path, '/'));
+        if ($ch === false || !curl_setopt_array($ch, $options)) {
             throw new RuntimeException('Failed to initialize HTTP request');
         }
 

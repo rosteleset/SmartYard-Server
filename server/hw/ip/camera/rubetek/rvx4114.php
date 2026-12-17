@@ -14,6 +14,7 @@ use RuntimeException;
  */
 class rvx4114 extends camera
 {
+    private ?Http $http = null;
     private ?HttpJsonRpcClient $jsonRpcClient = null;
 
     public function configureEventServer(string $url): void
@@ -33,8 +34,12 @@ class rvx4114 extends camera
 
     public function getCamshot(): string
     {
-        // TODO: Implement getCamshot() method.
-        return '';
+        $snapshot = $this->getHttp()->get('/snap.jpg', timeout: 3);
+        if (!str_starts_with($snapshot, "\xFF\xD8\xFF")) {
+            throw new RuntimeException('RVX-4114 did not return a JPEG snapshot');
+        }
+
+        return $snapshot;
     }
 
     public function getSysinfo(): array
@@ -119,11 +124,14 @@ class rvx4114 extends camera
         );
     }
 
+    private function getHttp(): Http
+    {
+        return $this->http ??= new Http($this->url, $this->login, $this->password);
+    }
+
     private function getJsonRpcClient(): HttpJsonRpcClient
     {
-        return $this->jsonRpcClient ??= new HttpJsonRpcClient(
-            new Http($this->url . $this->apiPrefix, $this->login, $this->password),
-        );
+        return $this->jsonRpcClient ??= new HttpJsonRpcClient($this->getHttp(), $this->apiPrefix);
     }
 
     private function validateResult(string $method, mixed $result): array
