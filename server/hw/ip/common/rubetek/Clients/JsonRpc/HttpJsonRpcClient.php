@@ -10,7 +10,8 @@ final class HttpJsonRpcClient implements JsonRpcClientInterface
     private int $requestId = 0;
 
     public function __construct(
-        private readonly Http $transport,
+        private readonly Http   $transport,
+        private readonly string $path,
     )
     {
     }
@@ -19,7 +20,7 @@ final class HttpJsonRpcClient implements JsonRpcClientInterface
     {
         $id = ++$this->requestId;
         $request = JsonRpcProtocol::encodeRequest($method, $params, $id);
-        $response = $this->transport->post($request, ['Content-Type: application/json']);
+        $response = $this->transport->post($this->path, $request, ['Content-Type: application/json']);
         $decoded = JsonRpcProtocol::decodeResponse($response, $method);
 
         if (($decoded['id'] ?? null) !== $id) {
