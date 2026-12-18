@@ -6,6 +6,7 @@ use DateTimeImmutable;
 use DateTimeZone;
 use Exception;
 use hw\ip\camera\camera;
+use hw\ip\camera\entities\DetectionZone;
 use hw\ip\common\rubetek\Clients\{
     JsonRpc\HttpJsonRpcClient,
     Transport\Http,
@@ -17,6 +18,10 @@ use RuntimeException;
  */
 class rvx4114 extends camera
 {
+    // Match the grid used by the RVX web interface
+    private const MOTION_WIDTH = 22;
+    private const MOTION_HEIGHT = 18;
+
     private ?Http $http = null;
     private ?HttpJsonRpcClient $jsonRpcClient = null;
 
@@ -27,7 +32,7 @@ class rvx4114 extends camera
 
     public function configureMotionDetection(array $detectionZones): void
     {
-        // TODO: Implement configureMotionDetection() method.
+        $this->apiCall('set_motion_detection_settings', $this->getMotionSettings($detectionZones));
     }
 
     public function configureNtp(string $server, int $port = 123, string $timezone = 'Europe/Moscow'): void
@@ -97,6 +102,7 @@ class rvx4114 extends camera
 
     public function transformDbConfig(array $dbConfig): array
     {
+        $dbConfig['motionDetection'] = $this->getMotionSettings($dbConfig['motionDetection']);
         $dbConfig['ntp']['timezone'] = (string)$this->getOffsetByTimezone($dbConfig['ntp']['timezone']);
         $dbConfig['osdText'] = $this->normalizeOsdText($dbConfig['osdText']);
         return $dbConfig;
@@ -110,8 +116,27 @@ class rvx4114 extends camera
 
     protected function getMotionDetectionConfig(): array
     {
-        // TODO: Implement getMotionDetectionConfig() method.
-        return [];
+        $settings = $this->apiCall('get_motion_detection_settings');
+        if (!$settings['enabled']) {
+            return ['enabled' => false];
+        }
+
+        $width = $settings['areaWidth'];
+        $height = $settings['areaHeight'];
+        $mask = $settings['areaBitmask'];
+
+        // The web interface can leave unused bits set in the last byte
+        $bits = ($width * $height) % 8;
+        if ($bits !== 0) {
+            $mask[array_key_last($mask)] &= (1 << $bits) - 1;
+        }
+
+        return [
+            'enabled' => true,
+            'areaWidth' => $width,
+            'areaHeight' => $height,
+            'areaBitmask' => $mask,
+        ];
     }
 
     protected function getNtpConfig(): array
@@ -158,6 +183,51 @@ class rvx4114 extends camera
     private function getJsonRpcClient(): HttpJsonRpcClient
     {
         return $this->jsonRpcClient ??= new HttpJsonRpcClient($this->getHttp(), $this->apiPrefix);
+    }
+
+    private function getMotionBounds(float $start, float $size, int $cells): array
+    {
+        // Remove floating-point noise at exact cell boundaries before rounding outwards
+        $from = round($start * $cells / 100, 12);
+        $to = round(($start + $size) * $cells / 100, 12);
+
+        return [max(0, (int)floor($from)), min($cells, (int)ceil($to))];
+    }
+
+    /**
+     * @param DetectionZone[] $zones
+     */
+    private function getMotionSettings(array $zones): array
+    {
+        $mask = array_fill(0, (int)ceil(self::MOTION_WIDTH * self::MOTION_HEIGHT / 8), 0);
+
+        foreach ($zones as $zone) {
+            if ($zone->width <= 0 || $zone->height <= 0) {
+                continue;
+            }
+
+            [$left, $right] = $this->getMotionBounds($zone->x, $zone->width, self::MOTION_WIDTH);
+            [$top, $bottom] = $this->getMotionBounds($zone->y, $zone->height, self::MOTION_HEIGHT);
+
+            for ($y = $top; $y < $bottom; $y++) {
+                for ($x = $left; $x < $right; $x++) {
+                    // Rows are packed continuously, the least significant bit first
+                    $bit = $y * self::MOTION_WIDTH + $x;
+                    $mask[intdiv($bit, 8)] |= 1 << ($bit % 8);
+                }
+            }
+        }
+
+        if (!array_filter($mask)) {
+            return ['enabled' => false];
+        }
+
+        return [
+            'enabled' => true,
+            'areaWidth' => self::MOTION_WIDTH,
+            'areaHeight' => self::MOTION_HEIGHT,
+            'areaBitmask' => $mask,
+        ];
     }
 
     private function getOffsetByTimezone(string $timezone): int
