@@ -2,6 +2,9 @@
 
 namespace hw\ip\camera\rubetek;
 
+use DateTimeImmutable;
+use DateTimeZone;
+use Exception;
 use hw\ip\camera\camera;
 use hw\ip\common\rubetek\Clients\{
     JsonRpc\HttpJsonRpcClient,
@@ -29,7 +32,12 @@ class rvx4114 extends camera
 
     public function configureNtp(string $server, int $port = 123, string $timezone = 'Europe/Moscow'): void
     {
-        // TODO: Implement configureNtp() method.
+        $this->apiCall('set_time_settings', [
+            'ntpPool' => $port === 123 ? $server : "$server:$port",
+            'timezone' => $this->getOffsetByTimezone($timezone),
+            'customDateTimeEnabled' => false,
+            'iotTimeSyncEnabled' => false,
+        ]);
     }
 
     public function getCamshot(): string
@@ -81,7 +89,7 @@ class rvx4114 extends camera
 
     public function transformDbConfig(array $dbConfig): array
     {
-        // TODO: Implement transformDbConfig() method.
+        $dbConfig['ntp']['timezone'] = (string)$this->getOffsetByTimezone($dbConfig['ntp']['timezone']);
         return $dbConfig;
     }
 
@@ -99,8 +107,17 @@ class rvx4114 extends camera
 
     protected function getNtpConfig(): array
     {
-        // TODO: Implement getNtpConfig() method.
-        return [];
+        $settings = $this->apiCall('get_time_settings');
+        $pool = parse_url('//' . $settings['ntpPool']);
+
+        // The camera retains ntpPool even when manual time or IoT sync disables NTP
+        $ntpEnabled = !$settings['customDateTimeEnabled'] && !$settings['iotTimeSyncEnabled'];
+
+        return [
+            'server' => $ntpEnabled ? ($pool['host'] ?? '') : '',
+            'port' => $pool['port'] ?? 123,
+            'timezone' => (string)$settings['timezone'],
+        ];
     }
 
     protected function getOsdText(): string
@@ -132,6 +149,15 @@ class rvx4114 extends camera
     private function getJsonRpcClient(): HttpJsonRpcClient
     {
         return $this->jsonRpcClient ??= new HttpJsonRpcClient($this->getHttp(), $this->apiPrefix);
+    }
+
+    private function getOffsetByTimezone(string $timezone): int
+    {
+        try {
+            return (new DateTimeImmutable('now', new DateTimeZone($timezone)))->getOffset();
+        } catch (Exception) {
+            return 3 * 3600; // Moscow (UTC+3)
+        }
     }
 
     private function validateResult(string $method, mixed $result): array
