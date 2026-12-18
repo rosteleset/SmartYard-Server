@@ -79,7 +79,15 @@ class rvx4114 extends camera
 
     public function setOsdText(string $text = ''): void
     {
-        // TODO: Implement setOsdText() method.
+        $text = $this->normalizeOsdText($text);
+        $this->apiCall('set_osd_settings', [
+            'showName' => $text !== '',
+            'name' => $text,
+            'showDateTime' => true,
+            'dateFormat' => 'DD.MM.YYYY',
+            'use24hClock' => true,
+            'weekdays' => false,
+        ]);
     }
 
     public function syncData(): void
@@ -90,6 +98,7 @@ class rvx4114 extends camera
     public function transformDbConfig(array $dbConfig): array
     {
         $dbConfig['ntp']['timezone'] = (string)$this->getOffsetByTimezone($dbConfig['ntp']['timezone']);
+        $dbConfig['osdText'] = $this->normalizeOsdText($dbConfig['osdText']);
         return $dbConfig;
     }
 
@@ -122,8 +131,8 @@ class rvx4114 extends camera
 
     protected function getOsdText(): string
     {
-        // TODO: Implement getOsdText() method.
-        return '';
+        $osd = $this->apiCall('get_osd_settings');
+        return $osd['showName'] ? $osd['name'] : '';
     }
 
     protected function initializeProperties(): void
@@ -158,6 +167,16 @@ class rvx4114 extends camera
         } catch (Exception) {
             return 3 * 3600; // Moscow (UTC+3)
         }
+    }
+
+    private function normalizeOsdText(string $text): string
+    {
+        // The camera renders the numero sign as a question mark
+        $text = str_replace("\u{2116}", 'N', $text);
+
+        // Match the web UI limit and avoid firmware truncation mid-UTF-8 character
+        $text = mb_substr($text, 0, 64, 'UTF-8');
+        return mb_strcut($text, 0, 255, 'UTF-8');
     }
 
     private function validateResult(string $method, mixed $result): array
