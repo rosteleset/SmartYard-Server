@@ -36,7 +36,7 @@ final class RbtAuthBackend
                 $secret = $this->readSecret($prefix . 'next', $settings);
             }
             if (!$this->canIssue($secret, $settings, $now)) {
-                throw new \RuntimeException('rbt_authbackend_secret_unavailable');
+                return '';
             }
             $this->active[$prefix] = $secret;
         }
