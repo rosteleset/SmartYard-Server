@@ -28,3 +28,4 @@ export const SERVICE_IFLOW = "iflow";
 export const SERVICE_BASIP = "basip";
 export const SERVICE_DAHUA = "dahua";
 export const SERVICE_RACS1101 = "racs1101";
+export const SERVICE_ONVIF = "onvif";

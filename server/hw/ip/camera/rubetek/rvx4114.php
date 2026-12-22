@@ -27,12 +27,17 @@ class rvx4114 extends camera
 
     public function configureEventServer(string $url): void
     {
-        // TODO: Implement configureEventServer() method.
+        // Empty implementation
     }
 
     public function configureMotionDetection(array $detectionZones): void
     {
-        $this->apiCall('set_motion_detection_settings', $this->getMotionSettings($detectionZones));
+        $settings = $this->getMotionSettings($detectionZones);
+        if ($settings['enabled'] && !$this->apiCall('get_common_settings')['onvifEnabled']) {
+            $this->apiCall('set_common_settings', ['onvifEnabled' => true]);
+        }
+
+        $this->apiCall('set_motion_detection_settings', $settings);
     }
 
     public function configureNtp(string $server, int $port = 123, string $timezone = 'Europe/Moscow'): void
@@ -69,17 +74,17 @@ class rvx4114 extends camera
 
     public function reboot(): void
     {
-        // TODO: Implement reboot() method.
+        // Empty implementation
     }
 
     public function reset(): void
     {
-        // TODO: Implement reset() method.
+        // Empty implementation
     }
 
     public function setAdminPassword(string $password): void
     {
-        // TODO: Implement setAdminPassword() method.
+        // Empty implementation
     }
 
     public function setOsdText(string $text = ''): void
@@ -97,12 +102,16 @@ class rvx4114 extends camera
 
     public function syncData(): void
     {
-        // TODO: Implement syncData() method.
+        // Empty implementation
     }
 
     public function transformDbConfig(array $dbConfig): array
     {
+        $dbConfig['eventServer'] = '';
         $dbConfig['motionDetection'] = $this->getMotionSettings($dbConfig['motionDetection']);
+        if ($dbConfig['motionDetection']['enabled']) {
+            $dbConfig['motionDetection']['onvifEnabled'] = true;
+        }
         $dbConfig['ntp']['timezone'] = (string)$this->getOffsetByTimezone($dbConfig['ntp']['timezone']);
         $dbConfig['osdText'] = $this->normalizeOsdText($dbConfig['osdText']);
         return $dbConfig;
@@ -110,7 +119,7 @@ class rvx4114 extends camera
 
     protected function getEventServer(): string
     {
-        // TODO: Implement getEventServer() method.
+        // Empty implementation
         return '';
     }
 
@@ -133,6 +142,7 @@ class rvx4114 extends camera
 
         return [
             'enabled' => true,
+            'onvifEnabled' => $this->apiCall('get_common_settings')['onvifEnabled'],
             'areaWidth' => $width,
             'areaHeight' => $height,
             'areaBitmask' => $mask,

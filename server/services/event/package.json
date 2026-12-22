@@ -21,6 +21,7 @@
         "start:iflow": "node index.js iflow",
         "start:basip": "node index.js basip",
         "start:dahua": "node index.js dahua",
+        "start:onvif": "node index.js onvif",
         "start:racs1101": "node index.js racs1101",
         "dev:akuvox": "nodemon index.js akuvox",
         "dev:beward": "nodemon index.js beward",
@@ -35,6 +36,7 @@
         "dev:iflow": "nodemon index.js iflow",
         "dev:basip": "nodemon index.js basip",
         "dev:dahua": "nodemon index.js dahua",
+        "dev:onvif": "nodemon index.js onvif",
         "dev:racs1101": "nodemon index.js racs1101",
         "debug:akuvox": "NODE_ENV=debug nodemon index.js akuvox",
         "debug:beward": "NODE_ENV=debug nodemon index.js beward",
@@ -49,6 +51,7 @@
         "debug:iflow": "NODE_ENV=debug nodemon index.js iflow",
         "debug:basip": "NODE_ENV=debug nodemon index.js basip",
         "debug:dahua": "NODE_ENV=debug nodemon index.js dahua",
+        "debug:onvif": "NODE_ENV=debug nodemon index.js onvif",
         "debug:racs1101": "NODE_ENV=debug nodemon index.js racs1101"
     },
     "keywords": [],
@@ -58,6 +61,7 @@
         "aedes": "^1.2.0",
         "axios": "^1.1.0",
         "concurrently": "^7.4.0",
+        "onvif": "^1.1.1",
         "syslog-server": "^1.0.1",
         "xml2js": "^0.6.2"
     },

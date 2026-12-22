@@ -37,6 +37,7 @@ import {
     SERVICE_IFLOW,
     SERVICE_DAHUA,
     SERVICE_RACS1101,
+    SERVICE_ONVIF,
 } from "./constants.js";
 
 async function createService(Service, ...args) {
@@ -163,6 +164,15 @@ switch (serviceParam) {
             process.exitCode = 1;
         }
         break;
+
+    case SERVICE_ONVIF: {
+        const { OnvifService } = await import('./services/OnvifService.js');
+        const service = await createService(OnvifService, serviceConfig);
+        process.once('SIGINT', () => service.stop());
+        process.once('SIGTERM', () => service.stop());
+        await service.start();
+        break;
+    }
 
     default:
         console.error('Invalid service parameter, please use "beward", "beward_ds", "qtech" ... on see documentation');

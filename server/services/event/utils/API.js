@@ -56,10 +56,11 @@ class API {
      * @param {string|null} ip device IP address if exists
      * @param {string|null} subId unique device identifier if required
      * @param {boolean} motionActive is motion active now
+     * @param {import('axios').AxiosRequestConfig} [options] HTTP request options
      */
-    async motionDetection({ date, ip = null, subId = null, motionActive }) {
+    async motionDetection({ date, ip = null, subId = null, motionActive }, options) {
         try {
-            return await internalAPI.post("/actions/motionDetection", { date, ip, subId, motionActive });
+            return await internalAPI.post("/actions/motionDetection", { date, ip, subId, motionActive }, options);
         } catch (error) {
             console.error(getTimestamp(new Date()), "||", ip ? ip : subId, "|| motionDetection error: ", error.message);
         }
@@ -149,10 +150,10 @@ class API {
         }
     }
 
-    async getCameras({model}) {
+    async getCameras({model}, options) {
         try {
-            const response = await internalAPI.get(`/lprs/getCameras/${model}`);
-            return response.data.data;
+            const response = await internalAPI.get(`/lprs/getCameras/${model}`, options);
+            return response.status === 204 ? [] : response.data.data;
         } catch (error) {
             console.error(model, "|| getCameras error: ", error.message);
         }

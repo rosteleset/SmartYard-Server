@@ -71,6 +71,10 @@
       "reconnectMinDelay": 1000,
       "reconnectMaxDelay": 60000,
       "stopTimeout": 300000
+    },
+    "onvif": {
+      "models": ["rvx4114"],
+      "cameraRefreshInterval": 300000
     }
   }
 }
