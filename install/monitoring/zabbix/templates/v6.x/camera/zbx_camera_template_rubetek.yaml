@@ -1,0 +1,120 @@
+zabbix_export:
+  version: '6.4'
+  template_groups:
+    - uuid: 0dc1da9287cd4310a74fb94f3d979008
+      name: Templates/Cameras
+  templates:
+    - uuid: 6c03ff74be9b44a799b80d032b3c99c8
+      template: Camera_RUBETEK
+      name: 'Camera | RUBETEK by HTTP'
+      description: 'RUBETEK camera monitoring'
+      vendor:
+        name: SmartYard
+        version: 2026-12
+      templates:
+        - name: 'ICMP Ping'
+      groups:
+        - name: Templates/Cameras
+      items:
+        - uuid: e51e221b41834023ac00aaa75093a94f
+          name: 'RUBETEK Camera: device model'
+          type: DEPENDENT
+          key: camera.devicemodel
+          delay: '0'
+          history: 7d
+          trends: '0'
+          value_type: TEXT
+          inventory_link: HARDWARE
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.product
+          master_item:
+            key: camera.systeminfo
+        - uuid: b47c14d6c5fd4c1494e0f2117798c951
+          name: 'RUBETEK Camera: fw version'
+          type: DEPENDENT
+          key: camera.fwversion
+          delay: '0'
+          history: 7d
+          trends: '0'
+          value_type: TEXT
+          inventory_link: SOFTWARE
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.camera_sw
+          master_item:
+            key: camera.systeminfo
+          triggers:
+            - uuid: cea7800697384a9594352ef4fff18162
+              expression: 'last(/Camera_RUBETEK/camera.fwversion,#1)<>last(/Camera_RUBETEK/camera.fwversion,#2) and length(last(/Camera_RUBETEK/camera.fwversion))>0'
+              name: 'Firmware version has changed'
+              event_name: 'CAMERA: {HOST.NAME} | Firmware version has changed (new version: {ITEM.VALUE})'
+              priority: INFO
+        - uuid: 0bbadaa08277434d9cf3182bf437af72
+          name: 'RUBETEK Camera: system info'
+          type: HTTP_AGENT
+          key: camera.systeminfo
+          history: 1h
+          trends: '0'
+          value_type: TEXT
+          authtype: DIGEST
+          username: '{$HOST_USERNAME}'
+          password: '{$HOST_PASSWORD}'
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - |
+                  var result = JSON.parse(value).result;
+                  if (!result || result.status !== 'success') {
+                      throw 'Invalid get_device_info response';
+                  }
+                  return JSON.stringify(result);
+          url: 'http://{HOST.CONN}/api'
+          post_type: JSON
+          posts: '{"jsonrpc":"2.0","method":"get_device_info","id":1}'
+          request_method: POST
+          tags:
+            - tag: component
+              value: raw
+          triggers:
+            - uuid: 3b4bc001700f4704a72c828ae4c1a11b
+              expression: 'nodata(/Camera_RUBETEK/camera.systeminfo,600)=1'
+              name: 'HTTP: port/service unreachable (ICMP OK)'
+              priority: WARNING
+              description: 'HTTP Check unavailable but ICMP available'
+              dependencies:
+                - name: 'ICMP: Unavailable by ICMP ping'
+                  expression: 'max(/Camera_RUBETEK/icmpping,#3)=0'
+        - uuid: 152fdcde3a33499287a7106278a326a4
+          name: 'RUBETEK Camera: uptime'
+          type: DEPENDENT
+          key: camera.uptime
+          delay: '0'
+          history: 7d
+          trends: 90d
+          units: uptime
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.worktime
+          master_item:
+            key: camera.systeminfo
+          triggers:
+            - uuid: ddd92e7db4ab4fedab3a99b1063c0cd4
+              expression: last(/Camera_RUBETEK/camera.uptime)<10m
+              name: 'Device has been restarted'
+              event_name: 'CAMERA: {HOST.NAME} | has been restarted (uptime < 10m)'
+              priority: INFO
+      tags:
+        - tag: class
+          value: hardware
+        - tag: target
+          value: rubetek
+      macros:
+        - macro: '{$HOST_USERNAME}'
+          value: admin
+          description: 'API username'
+        - macro: '{$HOST_PASSWORD}'
+          description: 'API password'

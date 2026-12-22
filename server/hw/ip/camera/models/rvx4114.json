@@ -5,5 +5,10 @@
     "version": false,
     "eventServer": "rubetek",
     "class": "rvx4114",
-    "useSmartConfigurator": true
+    "useSmartConfigurator": true,
+    "monitoring": {
+        "zabbix": {
+            "template": "Camera_RUBETEK"
+        }
+    }
 }

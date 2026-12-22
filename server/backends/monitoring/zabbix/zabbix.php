@@ -462,11 +462,17 @@ class zabbix extends monitoring
         $subset = [];
 
         foreach ($allCameras as $camera) {
+            $model = $camerasModels[$camera["model"]] ?? [];
+            $template = $model["monitoring"]["zabbix"]["template"] ?? null;
+            if ($template === null && ($model["vendor"] ?? null) === $this->cameraVendor) {
+                $template = $this->cameraTemplateNames[0] ?? null;
+            }
+
             $subset[] = [
                 "cameraId" => $camera["cameraId"],
                 "monitoring" => $camera["monitoring"],
                 "name" => $camera["name"],
-                "vendor" => $camerasModels[$camera["model"]]["vendor"],
+                "template" => $template,
                 "credentials" => $camera["credentials"],
                 "ip" => $camera["ip"],
                 // TODO: not used fields
@@ -1126,23 +1132,18 @@ class zabbix extends monitoring
         }
     }
 
-    /**
-     * TODO: refactor "template"
-     * @return array
-     */
     private function getCamerasFromRBT(): array
     {
         $cameras = $this->getCameras();
         $mapped = [];
         foreach ($cameras as $item) {
-            // FIXME: only vendor "FAKE"
-            if ($item['vendor'] === $this->cameraVendor && $this->isAllKeysNotEmpty($item)){
+            if ($this->isAllKeysNotEmpty($item)) {
                 $mapped_item = [
                     'rbt_cameraId' => $item['cameraId'],
                     'status' => $item['monitoring'] === 1,
                     'host' => $item['ip'],
                     'name' => $item['ip'] . ' | ' . $item['name'],
-                    'template' => $this->cameraTemplateNames[0],
+                    'template' => $item['template'],
                     'interface' => $item['ip'],
                     'credentials' => $item['credentials']
                 ];
