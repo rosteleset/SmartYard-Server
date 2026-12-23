@@ -46,7 +46,6 @@ class zabbix extends monitoring
     protected array $cameraTemplateNames = [];
     protected array $pluggedTemplateNames = [];
     protected string $templatesDir;
-    protected string $cameraVendor = 'FAKE';
     protected string $instance;
 
     /**
@@ -462,17 +461,11 @@ class zabbix extends monitoring
         $subset = [];
 
         foreach ($allCameras as $camera) {
-            $model = $camerasModels[$camera["model"]] ?? [];
-            $template = $model["monitoring"]["zabbix"]["template"] ?? null;
-            if ($template === null && ($model["vendor"] ?? null) === $this->cameraVendor) {
-                $template = $this->cameraTemplateNames[0] ?? null;
-            }
-
             $subset[] = [
                 "cameraId" => $camera["cameraId"],
                 "monitoring" => $camera["monitoring"],
                 "name" => $camera["name"],
-                "template" => $template,
+                "template" => $camerasModels[$camera["model"]]["monitoring"]["zabbix"]["template"] ?? null,
                 "credentials" => $camera["credentials"],
                 "ip" => $camera["ip"],
                 // TODO: not used fields

@@ -5,5 +5,10 @@
     "version": false,
     "eventServer": false,
     "class": "fake",
-    "useSmartConfigurator": false
+    "useSmartConfigurator": false,
+    "monitoring": {
+        "zabbix": {
+            "template": "Camera_simple"
+        }
+    }
 }
