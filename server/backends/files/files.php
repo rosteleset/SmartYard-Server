@@ -8,6 +8,8 @@
 
         use backends\backend;
 
+        class FileNotFoundException extends \RuntimeException {}
+
         /**
          * file storage backend
          */
@@ -33,6 +35,7 @@
              *
              * @param $uuid
              * @return object stream, fileInfo
+             * @throws FileNotFoundException If the file or its contents no longer exist.
              */
 
             abstract public function getFile($uuid);
@@ -40,6 +43,7 @@
             /**
              * @param $uuid
              * @return mixed
+             * @throws FileNotFoundException If the file or its contents no longer exist.
              */
 
             abstract public function getFileStream($uuid);
@@ -47,6 +51,7 @@
             /**
              * @param $uuid
              * @return mixed
+             * @throws FileNotFoundException If the file or its contents no longer exist.
              */
 
             abstract public function getFileInfo($uuid);

@@ -755,16 +755,28 @@
                     return $this->fail("unknown", getLastError());
                 }
 
+                if (!$results) {
+                    return [];
+                }
                 $files = loadBackend("files");
+                if (!$files) {
+                    return $this->fail("unknown", "filesBackendUnavailable");
+                }
 
-                // a parking camera must be able to show its frame (it is gone e.g. from tmpfs after a reboot)
-                return array_values(array_filter($results, function ($r) use ($files) {
+                $available = [];
+                foreach ($results as $r) {
                     try {
-                        return $files && $files->getFileInfo($r["frame_uuid"]);
+                        if ($files->getFileInfo($r["frame_uuid"])) {
+                            $available[] = $r;
+                        }
+                    } catch (\backends\files\FileNotFoundException) {
+                        // A frame can disappear from tmpfs after a reboot.
+                        continue;
                     } catch (\Throwable $error) {
-                        return false;
+                        return $this->fail("unknown", $error->getMessage());
                     }
-                }));
+                }
+                return $available;
             }
 
             private function parkingSummary($r) {

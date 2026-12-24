@@ -6,19 +6,38 @@
         $households = loadBackend("households");
         $cameras = loadBackend("cameras");
         $houses = [];
-        foreach ($subscriber["flats"] ?? [] as $flat) {
+        $flats = $subscriber["flats"] ?? [];
+        if ($flats === false) {
+            response(500, false, i18n("mobile.500"));
+        }
+        foreach ($flats as $flat) {
             $flatDetail = $households->getFlat($flat["flatId"]);
-            if (!mobile_camera_flat_blocked($subscriber, $flat, $flatDetail, $households)) {
-                mobile_add_flat_cameras($houses[$flat["addressHouseId"]], $flat, $flatDetail, $households, $cameras);
+            if (!$flatDetail) {
+                response(500, false, i18n("mobile.500"));
             }
+            if (mobile_camera_flat_blocked($subscriber, $flat, $flatDetail, $households)) {
+                continue;
+            }
+            $id = $flat["addressHouseId"];
+            if (!mobile_add_flat_cameras($houses[$id], $flat, $households)) {
+                response(500, false, i18n("mobile.500"));
+            }
+            $houses[$id]["entrances"] = array_merge($houses[$id]["entrances"] ?? [], $flatDetail["entrances"]);
         }
 
         $candidates = [];
         foreach ($houses as $house) {
-            foreach (mobile_filter_available_cameras($house["cameras"], $house["flats"], $households) as $camera) {
-                if (!$camera["common"]) {
-                    $candidates[$camera["cameraId"]] = $camera;
-                }
+            // An entrance must not override a restricted assignment on a later flat.
+            if (!mobile_add_entrance_cameras($house, $house["entrances"], $households, $cameras)) {
+                response(500, false, i18n("mobile.500"));
+            }
+            $private = array_filter($house["cameras"], fn ($camera) => !$camera["common"]);
+            $visible = mobile_filter_available_cameras($private, $house["flats"], $households, strict: true);
+            if ($visible === false) {
+                response(500, false, i18n("mobile.500"));
+            }
+            foreach ($visible as $camera) {
+                $candidates[$camera["cameraId"]] = $camera;
             }
         }
         return $candidates;

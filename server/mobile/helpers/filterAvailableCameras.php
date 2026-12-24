@@ -52,7 +52,7 @@
     }
 
     if (!function_exists("mobile_camera_path_visible_for_flats")) {
-        function mobile_camera_path_visible_for_flats(array $camera, $households): ?string
+        function mobile_camera_path_visible_for_flats(array $camera, $households): string|null|false
         {
             static $pathVisibleForFlats = [];
 
@@ -68,11 +68,8 @@
 
             $visibleForFlats = $pathVisibleForFlats[$path];
 
-            if ($visibleForFlats === false) {
-                response(500, false, i18n("mobile.500"));
-            }
-            if ($visibleForFlats === null) {
-                return null;
+            if ($visibleForFlats === false || $visibleForFlats === null) {
+                return $visibleForFlats;
             }
 
             $visibleForFlats = trim((string)$visibleForFlats);
@@ -82,7 +79,7 @@
     }
 
     if (!function_exists("mobile_filter_available_cameras")) {
-        function mobile_filter_available_cameras(array $cameras, array $flatNumbers, $households): array
+        function mobile_filter_available_cameras(array $cameras, array $flatNumbers, $households, bool $strict = false): array|false
         {
             $filtered = [];
 
@@ -93,6 +90,12 @@
                 }
 
                 $visibleForFlats = mobile_camera_path_visible_for_flats($camera, $households);
+                if ($visibleForFlats === false) {
+                    if ($strict) {
+                        return false;
+                    }
+                    continue;
+                }
 
                 if ($visibleForFlats === null) {
                     $filtered[] = $camera;

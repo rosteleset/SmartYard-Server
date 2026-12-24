@@ -143,6 +143,8 @@
      * Allow mobile API customizations to amend a value without replacing the
      * base method. A custom endpoint can register $GLOBALS['mobileCustomizer']
      * and then require the corresponding base endpoint.
+     * Register the same cctv.flatBlocked callback in cctv/custom/overview.php,
+     * parking.php and parkingFrame.php. Each request loads only its own wrapper.
      *
      * Callback signature: function (string $point, &$value, array $context): void
      */
@@ -378,7 +380,9 @@
             $method = $m[3];
             $param = $m[4];
 
-            if (is_file(__DIR__ . "/mobile/$module/$method.php")) {
+            if ($module === "cctv" && $method === "parkingFrame" && is_file(__DIR__ . "/mobile/cctv/custom/parkingFrame.php")) {
+                require_once __DIR__ . "/mobile/cctv/custom/parkingFrame.php";
+            } else if (is_file(__DIR__ . "/mobile/$module/$method.php")) {
                 require_once __DIR__ . "/mobile/$module/$method.php";
             }
         }

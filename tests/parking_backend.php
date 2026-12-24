@@ -9,6 +9,7 @@ if (!$dsn) {
 require_once __DIR__ . '/../server/utils/PDOExt.php';
 require_once __DIR__ . '/../server/utils/functions.php';
 require_once __DIR__ . '/../server/backends/backend.php';
+require_once __DIR__ . '/../server/backends/files/files.php';
 require_once __DIR__ . '/../server/backends/parking/parking.php';
 require_once __DIR__ . '/../server/backends/parking/internal/internal.php';
 require_once __DIR__ . '/../server/backends/cameras/cameras.php';
@@ -94,8 +95,11 @@ class fakeFiles {
         return $this->contentsToStream($this->files[$uuid]['contents']);
     }
     public function getFileInfo($uuid) {
+        if ($this->failing) {
+            throw new RuntimeException('storage is down');
+        }
         if (!isset($this->files[$uuid])) {
-            throw new RuntimeException('no file');
+            throw new backends\files\FileNotFoundException('no file');
         }
         return ['length' => strlen($this->files[$uuid]['contents'])];
     }
@@ -754,6 +758,18 @@ $tests['the camera of a frame for the mobile app'] = function () use ($parking, 
     $second = $parking->parkingCamera($id)['frameId'];
     check($second !== $first && $parking->parkingFrameCamera($first) === null, 'a replaced frame');
     check($parking->parkingFrameCamera($second) === $id, 'the new frame');
+
+    $files->failing = true;
+    try {
+        check($parking->parkingCameras([$id]) === false, 'storage failure during overview');
+        check($parking->parkingCamera($id) === false, 'storage failure during detail');
+        check($parking->parkingFrameCamera($second) === false, 'storage failure during frame lookup');
+        unset($GLOBALS['testBackends']['files']);
+        check($parking->parkingFrameCamera($second) === false, 'files backend unavailable');
+    } finally {
+        $files->failing = false;
+        $GLOBALS['testBackends']['files'] = $files;
+    }
 
     check($parking->parkingFrameCamera('ffffffffffffffffffffffff') === null, 'unknown id');
     check($parking->parkingFrameCamera("' or 1 = 1 --") === null && $parking->parkingFrameCamera(null) === null && $parking->parkingFrameCamera('') === null, 'malformed id');

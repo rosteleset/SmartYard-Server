@@ -66,7 +66,7 @@
                 $path .= $id;
 
                 if (file_exists($path)) {
-                    return fopen($path, "r");
+                    return fopen($path, "r") ?: throw new \RuntimeException("Cannot read tmpfs file: $uuid");
                 } else {
                     return false;
                 }

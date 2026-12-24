@@ -45,36 +45,28 @@
     $plog = loadBackend("plog");
     $cameras = loadBackend("cameras");
 
-    require_once __DIR__ . "/../helpers/filterAvailableCameras.php";
+    require_once __DIR__ . "/../cctv/helpers/cameraAssignments.php";
 
     $houses = [];
 
     foreach ($subscriber['flats'] as $flat) {
         $houseId = $flat['addressHouseId'];
 
-        if (array_key_exists($houseId, $houses)) {
-            $house = &$houses[$houseId];
-        } else {
-            $houses[$houseId] = [];
-            $house = &$houses[$houseId];
-            $house['houseId'] = strval($houseId);
+        $house = &$houses[$houseId];
+        $newHouse = !isset($house);
+        $assignmentsLoaded = mobile_add_flat_cameras($house, $flat, $households);
+        $flatDetail = $households->getFlat($flat['flatId']);
+        if ($newHouse) {
             $house['address'] = $flat['house']['houseFull'];
             $is_owner = ((int)$flat['role'] == 0);
-            $flat_plog = $households->getFlat($flat["flatId"])['plog'];
+            $flat_plog = $flatDetail['plog'] ?? null;
             $has_plog = $plog && ($flat_plog == plog::ACCESS_ALL || $flat_plog == plog::ACCESS_OWNER_ONLY && $is_owner);
-            if ($plog && $flat_plog != plog::ACCESS_RESTRICTED_BY_ADMIN) {
+            if ($plog && $flatDetail && $flat_plog != plog::ACCESS_RESTRICTED_BY_ADMIN) {
                 $house['hasPlog'] = $has_plog ? 't' : 'f';
             }
-            $house['cameras'] = $households->getCameras("houseId", $houseId);
-            $house['doors'] = [];
-            $house['flats'] = [];
         }
 
-        $house['flats'][] = $flat['flat'];
-        $house['cameras'] = array_merge($house['cameras'], $households->getCameras("flatId", $flat['flatId']));
-
-        $flatDetail = $households->getFlat($flat['flatId']);
-        foreach ($flatDetail['entrances'] as $entrance) {
+        foreach ($flatDetail['entrances'] ?? [] as $entrance) {
             if (array_key_exists($entrance['entranceId'], $house['doors'])) {
                 if (isset($flatDetail['openCode']) && $flatDetail['openCode'] != '00000' && !isset($house['doors'][$entrance['entranceId']]['doorCode'])) {
                     $house['doors'][$entrance['entranceId']]['doorCode'] = $flatDetail['openCode'];
@@ -84,6 +76,9 @@
             }
 
             $e = $households->getEntrance($entrance['entranceId']);
+            if (!$e) {
+                continue;
+            }
             $door = [];
             $door['domophoneId'] = strval($e['domophoneId']);
             $door['doorId'] = intval($e['domophoneOutput']);
@@ -94,7 +89,7 @@
                 $door['doorCode'] = $flatDetail['openCode'];
             }
 
-            if ($e['cameraId']) {
+            if ($assignmentsLoaded && $e['cameraId']) {
                 $cam = $cameras->getCamera($e["cameraId"]);
                 mobile_append_camera_if_missing($house['cameras'], $cam);
             }
@@ -112,7 +107,7 @@
     // конвертируем ассоциативные массивы в простые и удаляем лишние ключи
     foreach ($houses as $house_key => $h) {
         // count unique cameras
-        $h['cameras'] = mobile_filter_available_cameras($h['cameras'], $h['flats'], $households);
+        $h['cameras'] = mobile_filter_available_cameras($h['cameras'] ?: [], $h['flats'], $households);
         $tempArr = array_unique(array_column($h['cameras'], 'cameraId'));
         $houses[$house_key]['cctv'] = count($tempArr);
 

@@ -166,7 +166,11 @@
                 $bucket = $this->mongo->$db->selectGridFSBucket();
 
                 $fileId = $this->objectId($uuid);
-                $stream = $bucket->openDownloadStream($fileId);
+                try {
+                    $stream = $bucket->openDownloadStream($fileId);
+                } catch (\MongoDB\GridFS\Exception\FileNotFoundException $error) {
+                    throw new FileNotFoundException($error->getMessage(), 0, $error);
+                }
                 $info = $bucket->getFileDocumentForStream($stream);
 
                 $metadata = @$info["metadata"] ? object_to_array($info["metadata"]) : [];
@@ -175,7 +179,7 @@
                 if ($storage !== self::STORAGE_GRIDFS) {
                     $stream = $this->storageBackend($storage)->getFile($uuid);
                     if (!$stream) {
-                        throw new RuntimeException("File content is missing from $storage: $uuid");
+                        throw new FileNotFoundException("File content is missing from $storage: $uuid");
                     }
                 }
 

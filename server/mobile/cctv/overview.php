@@ -33,7 +33,11 @@
     $dvr = loadBackend("dvr");
     $parking = loadBackend("parking");
 
-    $candidates = array_column($cameras->getCameras("common") ?: [], null, "cameraId");
+    $common = $cameras->getCameras("common");
+    if ($common === false) {
+        response(500, false, i18n("mobile.500"));
+    }
+    $candidates = array_column($common, null, "cameraId");
     $resp = [];
     $parkingCameras = [];
 

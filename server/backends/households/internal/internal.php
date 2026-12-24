@@ -2626,6 +2626,10 @@
                         "path_order" => "pathOrder",
                     ]);
 
+                    if ($ids === false) {
+                        return false;
+                    }
+
                     foreach ($ids as $id) {
                         $cam = $cameras->getCamera($id["cameraId"]);
                         if ($cam) {

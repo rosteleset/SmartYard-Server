@@ -44,19 +44,19 @@
 
     try {
         $stream = $files->getFileStream($param);
+        $frame = $stream ? stream_get_contents($stream) : false;
     } catch (\Throwable $error) {
         // The frame may have been replaced between authorization and download.
-        $stream = false;
+        $frame = false;
     }
 
-    if (!$stream) {
+    if ($frame === false || $frame === "") {
         if ($parking->parkingFrameCamera($param) === null) {
             response(404);
         }
         response(500, false, i18n("mobile.500"));
     }
 
-    $frame = stream_get_contents($stream);
     $type = $parking->frameType($frame);
 
     // the content of a frame never changes, a replaced frame is never served again

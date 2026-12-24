@@ -49,9 +49,15 @@
             continue;
 
         $flatDetail = $households->getFlat($flat['flatId']);
+        if (!$flatDetail) {
+            continue;
+        }
         $flatIsBlock = mobile_camera_flat_blocked($subscriber, $flat, $flatDetail, $households) && !isset($ignoreFlatBlock);
         $house = &$houses[$houseId];
-        mobile_add_flat_cameras($house, $flat, $flatDetail, $households, $cameras);
+        if (!mobile_add_flat_cameras($house, $flat, $households)) {
+            continue;
+        }
+        mobile_add_entrance_cameras($house, $flatDetail['entrances'], $households, $cameras);
 
         if (isset($stub) && $stub['payment_require_url'] && $stub['service_url'] && $stub['fallback_url']) {
             $house['cameras'] = replace_url(
@@ -70,7 +76,7 @@
         $houses[$house_key]['doors'] = array_values($h['doors']);
         unset($houses[$house_key]['cameras']);
         unset($houses[$house_key]['flats']);
-        $h['cameras'] = mobile_filter_available_cameras($h['cameras'], $h['flats'], $households);
+        $h['cameras'] = mobile_filter_available_cameras($h['cameras'] ?: [], $h['flats'], $households);
         foreach($h['cameras'] as $camera) {
             $dvr = loadBackend("dvr")->getDVRServerForCam($camera);
             $item = [
