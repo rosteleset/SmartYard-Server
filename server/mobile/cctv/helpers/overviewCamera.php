@@ -4,6 +4,7 @@
 
     function mobile_private_camera_candidates($subscriber) {
         $households = loadBackend("households");
+        $cameras = loadBackend("cameras");
         $houses = [];
         foreach ($subscriber["flats"] ?? [] as $flat) {
             $flatDetail = $households->getFlat($flat["flatId"]);
@@ -13,15 +14,32 @@
 
             $blocked = $flatDetail["adminBlock"] || $flatDetail["manualBlock"] || $flatDetail["autoBlock"];
             mobileCustomize("cctv.flatBlocked", $blocked, compact("subscriber", "flat", "flatDetail", "households"));
-            if (!$blocked) {
-                $houses[$flat["addressHouseId"]][] = $flat["flat"];
+            if ($blocked) {
+                continue;
+            }
+
+            $houseId = $flat["addressHouseId"];
+            $houses[$houseId]["numbers"][] = $flat["flat"];
+            $houses[$houseId]["flats"][] = $flat["flatId"];
+            foreach ($flatDetail["entrances"] as $entrance) {
+                $houses[$houseId]["entrances"][$entrance["entranceId"]] = true;
             }
         }
 
         $candidates = [];
-        foreach ($houses as $houseId => $numbers) {
+        foreach ($houses as $houseId => $house) {
             $assigned = $households->getCameras("houseId", $houseId);
-            foreach (mobile_filter_available_cameras($assigned, $numbers, $households) as $camera) {
+            foreach ($house["flats"] as $flatId) {
+                $assigned = array_merge($assigned, $households->getCameras("flatId", $flatId));
+            }
+            foreach (array_keys($house["entrances"] ?? []) as $entranceId) {
+                $entrance = $households->getEntrance($entranceId);
+                if (!empty($entrance["cameraId"])) {
+                    mobile_append_camera_if_missing($assigned, $cameras->getCamera($entrance["cameraId"]));
+                }
+            }
+
+            foreach (mobile_filter_available_cameras($assigned, $house["numbers"], $households) as $camera) {
                 if (!$camera["common"]) {
                     $candidates[$camera["cameraId"]] = $camera;
                 }

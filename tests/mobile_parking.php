@@ -19,11 +19,20 @@ if (PHP_SAPI === 'cli-server') {
     $subscriber = ['subscriberId' => 42, 'flats' => [
         ['flatId' => 1, 'addressHouseId' => 10, 'flat' => $_GET['number'] ?? '4'],
     ]];
+    if (isset($_GET['second'])) {
+        $subscriber['flats'][] = ['flatId' => 2, 'addressHouseId' => $_GET['second'], 'flat' => '4'];
+    }
+    if (isset($_GET['other'])) {
+        $subscriber = ['subscriberId' => 43, 'flats' => []];
+    }
     $postdata = json_decode(file_get_contents('php://input'), true);
     $param = basename(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH));
     $fixture = new class {
         function getFlat($id) {
-            return ['adminBlock' => isset($_GET['blocked']), 'manualBlock' => false, 'autoBlock' => false, 'entrances' => []];
+            return ['adminBlock' => isset($_GET['blocked']) && $id == 1, 'manualBlock' => false, 'autoBlock' => false, 'entrances' => [['entranceId' => $id + 10]]];
+        }
+        function getEntrance($id) {
+            return ['cameraId' => ($_GET['door'] ?? 0) == $id ? 7 : null];
         }
         function getCamera($id) {
             return ['cameraId' => 7, 'common' => isset($_GET['public']), 'enabled' => !isset($_GET['disabled']),
@@ -35,6 +44,9 @@ if (PHP_SAPI === 'cli-server') {
             }
             if ($by === 'houseId' && $id == 10 && !isset($_GET['revoked'])) {
                 return [$this->getCamera(7) + ['path' => 8]];
+            }
+            if (($by === 'flatId' && $id == ($_GET['flat'] ?? 0)) || $by === 'subscriberId') {
+                return [$this->getCamera(7)];
             }
             return [];
         }
@@ -95,7 +107,7 @@ try {
     [$bytes, $headers] = request($detail['frameUrl']);
     check($bytes === 'frame-current' && in_array('Cache-Control: no-store', $headers), 'private frame');
     request('/cctv/parkingFrame/old', '', 404);
-    foreach (['revoked', 'blocked', 'number=6', 'disabled', 'invalid', 'missing'] as $query) {
+    foreach (['revoked', 'other', 'blocked', 'blocked&second=20&flat=1&door=11', 'number=6&second=20', 'number=6', 'disabled', 'invalid', 'missing'] as $query) {
         check(request('/cctv/overview', $query) === [], "hidden: $query");
         request('/cctv/parking', $query, 404);
         request($detail['frameUrl'], $query, 404);
@@ -106,6 +118,12 @@ try {
     $public = request('/cctv/parking', 'public&blocked');
     [, $headers] = request($public['frameUrl'], 'public&blocked');
     check(in_array('Cache-Control: private, max-age=86400', $headers), 'public cache');
+    foreach (['revoked&flat=1', 'revoked&door=11', 'flat=1&door=11', 'public&flat=1',
+              'blocked&second=10', 'blocked&second=20&flat=2', 'blocked&second=20&door=12'] as $query) {
+        check(array_column(request('/cctv/overview', $query), 'id') === [7], "single camera: $query");
+        $result = request('/cctv/parking', $query);
+        check(request($result['frameUrl'], $query)[0] === 'frame-current', "frame: $query");
+    }
     echo "Mobile parking OK\n";
 } finally {
     proc_terminate($server);
