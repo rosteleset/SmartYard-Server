@@ -1,15 +1,50 @@
 <?php
 
+    require_once __DIR__ . "/../../helpers/filterAvailableCameras.php";
+
+    function mobile_private_camera_candidates($subscriber) {
+        $households = loadBackend("households");
+        $houses = [];
+        foreach ($subscriber["flats"] ?? [] as $flat) {
+            $flatDetail = $households->getFlat($flat["flatId"]);
+            if (!$flatDetail) {
+                continue;
+            }
+
+            $blocked = $flatDetail["adminBlock"] || $flatDetail["manualBlock"] || $flatDetail["autoBlock"];
+            mobileCustomize("cctv.flatBlocked", $blocked, compact("subscriber", "flat", "flatDetail", "households"));
+            if (!$blocked) {
+                $houses[$flat["addressHouseId"]][] = $flat["flat"];
+            }
+        }
+
+        $candidates = [];
+        foreach ($houses as $houseId => $numbers) {
+            $assigned = $households->getCameras("houseId", $houseId);
+            foreach (mobile_filter_available_cameras($assigned, $numbers, $households) as $camera) {
+                if (!$camera["common"]) {
+                    $candidates[$camera["cameraId"]] = $camera;
+                }
+            }
+        }
+        return $candidates;
+    }
+
+    function mobile_can_view_parking_camera($camera, $dvr, $subscriber) {
+        return mobile_overview_camera_url($camera, $dvr)
+            && ($camera["common"] || isset(mobile_private_camera_candidates($subscriber)[$camera["cameraId"]]));
+    }
+
     if (!function_exists("mobile_overview_camera_url")) {
         /**
-         * DVR stream url of a city camera listed by cctv/overview
+         * DVR stream URL of an authorized overview candidate
          *
          * @param array|false $camera camera from the cameras backend
          * @param object $dvr dvr backend
-         * @return string|false url, false when the camera is not listed (not common, disabled or without a valid DVR url)
+         * @return string|false URL or false for disabled cameras or invalid streams
          */
         function mobile_overview_camera_url($camera, $dvr) {
-            if (!$camera || !$camera["common"] || !$camera["enabled"]) {
+            if (!$camera || !$camera["enabled"]) {
                 return false;
             }
 
@@ -26,7 +61,7 @@
 
     if (!function_exists("mobile_overview_camera")) {
         /**
-         * city camera as it is listed by cctv/overview
+         * Authorized camera as it is listed by cctv/overview
          *
          * @param array $camera camera from the cameras backend
          * @param object $dvr dvr backend

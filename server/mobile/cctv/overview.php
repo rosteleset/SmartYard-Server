@@ -3,7 +3,8 @@
     /**
      * @api {post} /mobile/cctv/overview получить список видовых камер
      * @apiVersion 1.0.0
-     * @apiDescription **почти готов**
+     * @apiDescription Закрытые камеры дома видны только через незаблокированную квартиру с доступом к камере
+     * и только при наличии доступного результата обработки парковки.
      *
      * @apiGroup CCTV
      *
@@ -32,23 +33,28 @@
     $dvr = loadBackend("dvr");
     $parking = loadBackend("parking");
 
-    $common_cameras = $cameras->getCameras("common");
+    $candidates = array_column($cameras->getCameras("common") ?: [], null, "cameraId");
     $resp = [];
     $parkingCameras = [];
 
     if ($parking) {
-        $parkingCameras = $parking->parkingCameras(array_column($common_cameras ?: [], "cameraId")) ?: [];
+        $candidates += mobile_private_camera_candidates($subscriber);
+        $parkingCameras = $parking->parkingCameras(array_keys($candidates)) ?: [];
     }
 
-    foreach ($common_cameras as $camera) {
+    foreach ($candidates as $id => $camera) {
+        if (!$camera["common"] && !isset($parkingCameras[$id])) {
+            continue;
+        }
+
         $item = mobile_overview_camera($camera, $dvr, $subscriber['subscriberId']);
 
         if (!$item) {
             continue;
         }
 
-        if (array_key_exists($camera["cameraId"], $parkingCameras)) {
-            $item["parking"] = $parkingCameras[$camera["cameraId"]];
+        if (isset($parkingCameras[$id])) {
+            $item["parking"] = $parkingCameras[$id];
         }
 
         $resp[] = $item;

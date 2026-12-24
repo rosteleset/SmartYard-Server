@@ -26,7 +26,7 @@
      * @apiSuccess {Object[][]} areas.freeSpaces свободные места площадки, каждое - контур из не меньше чем 4 точек { x, y }, как и у площадки
      *
      * @apiErrorExample {json} Ошибка
-     * 404 камера не найдена или не является парковочной
+     * 404 камера не найдена, недоступна абоненту или не является парковочной
      */
 
     auth();
@@ -39,7 +39,7 @@
 
     $camera_id = (int)@$postdata['cameraId'];
 
-    if (!$parking || !mobile_overview_camera_url($cameras->getCamera($camera_id), $dvr)) {
+    if (!$parking || !mobile_can_view_parking_camera($cameras->getCamera($camera_id), $dvr, $subscriber)) {
         response(404);
     }
 

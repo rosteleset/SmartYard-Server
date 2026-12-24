@@ -15,7 +15,7 @@
      * @apiSuccess {File} - обработанный кадр в формате камеры: JPEG, PNG, BMP или WebP, тип - в Content-Type
      *
      * @apiErrorExample {json} Ошибка
-     * 404 кадр больше не доступен
+     * 404 кадр больше не доступен или абонент потерял доступ к камере
      */
 
     auth();
@@ -33,7 +33,8 @@
         response(500, false, i18n("mobile.500"));
     }
 
-    if (!$camera_id || !$files || !mobile_overview_camera_url($cameras->getCamera($camera_id), $dvr)) {
+    $camera = $camera_id ? $cameras->getCamera($camera_id) : false;
+    if (!$files || !mobile_can_view_parking_camera($camera, $dvr, $subscriber)) {
         response(404);
     }
 
@@ -53,6 +54,6 @@
 
     // the content of a frame never changes, a replaced frame is never served again
     header("Content-Type: " . ($type ? $type["mime"] : "application/octet-stream"));
-    header("Cache-Control: private, max-age=86400");
+    header($camera["common"] ? "Cache-Control: private, max-age=86400" : "Cache-Control: no-store");
     echo $frame;
     exit;
