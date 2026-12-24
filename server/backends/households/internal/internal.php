@@ -3845,7 +3845,7 @@
 
             function getPathVisibleForFlats($nodeId) {
                 if (!checkInt($nodeId)) {
-                    return null;
+                    return false;
                 }
 
                 $nodeId = (int)$nodeId;
@@ -3861,7 +3861,7 @@
                     ]);
 
                     if (!$node) {
-                        return null;
+                        return false;
                     }
 
                     $visibleForFlats = trim((string)($node["visibleForFlats"] ?? ""));

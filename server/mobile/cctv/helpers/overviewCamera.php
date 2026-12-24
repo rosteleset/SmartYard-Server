@@ -1,6 +1,6 @@
 <?php
 
-    require_once __DIR__ . "/../../helpers/filterAvailableCameras.php";
+    require_once __DIR__ . "/cameraAssignments.php";
 
     function mobile_private_camera_candidates($subscriber) {
         $households = loadBackend("households");
@@ -8,38 +8,14 @@
         $houses = [];
         foreach ($subscriber["flats"] ?? [] as $flat) {
             $flatDetail = $households->getFlat($flat["flatId"]);
-            if (!$flatDetail) {
-                continue;
-            }
-
-            $blocked = $flatDetail["adminBlock"] || $flatDetail["manualBlock"] || $flatDetail["autoBlock"];
-            mobileCustomize("cctv.flatBlocked", $blocked, compact("subscriber", "flat", "flatDetail", "households"));
-            if ($blocked) {
-                continue;
-            }
-
-            $houseId = $flat["addressHouseId"];
-            $houses[$houseId]["numbers"][] = $flat["flat"];
-            $houses[$houseId]["flats"][] = $flat["flatId"];
-            foreach ($flatDetail["entrances"] as $entrance) {
-                $houses[$houseId]["entrances"][$entrance["entranceId"]] = true;
+            if (!mobile_camera_flat_blocked($subscriber, $flat, $flatDetail, $households)) {
+                mobile_add_flat_cameras($houses[$flat["addressHouseId"]], $flat, $flatDetail, $households, $cameras);
             }
         }
 
         $candidates = [];
-        foreach ($houses as $houseId => $house) {
-            $assigned = $households->getCameras("houseId", $houseId);
-            foreach ($house["flats"] as $flatId) {
-                $assigned = array_merge($assigned, $households->getCameras("flatId", $flatId));
-            }
-            foreach (array_keys($house["entrances"] ?? []) as $entranceId) {
-                $entrance = $households->getEntrance($entranceId);
-                if (!empty($entrance["cameraId"])) {
-                    mobile_append_camera_if_missing($assigned, $cameras->getCamera($entrance["cameraId"]));
-                }
-            }
-
-            foreach (mobile_filter_available_cameras($assigned, $house["numbers"], $households) as $camera) {
+        foreach ($houses as $house) {
+            foreach (mobile_filter_available_cameras($house["cameras"], $house["flats"], $households) as $camera) {
                 if (!$camera["common"]) {
                     $candidates[$camera["cameraId"]] = $camera;
                 }

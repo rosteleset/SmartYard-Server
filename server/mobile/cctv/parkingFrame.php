@@ -34,19 +34,26 @@
     }
 
     $camera = $camera_id ? $cameras->getCamera($camera_id) : false;
-    if (!$files || !mobile_can_view_parking_camera($camera, $dvr, $subscriber)) {
+    if (!mobile_can_view_parking_camera($camera, $dvr, $subscriber)) {
         response(404);
+    }
+
+    if (!$files) {
+        response(500, false, i18n("mobile.500"));
     }
 
     try {
         $stream = $files->getFileStream($param);
     } catch (\Throwable $error) {
-        // the frame was removed after the check
+        // The frame may have been replaced between authorization and download.
         $stream = false;
     }
 
     if (!$stream) {
-        response(404);
+        if ($parking->parkingFrameCamera($param) === null) {
+            response(404);
+        }
+        response(500, false, i18n("mobile.500"));
     }
 
     $frame = stream_get_contents($stream);

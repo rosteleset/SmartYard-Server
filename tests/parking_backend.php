@@ -663,6 +663,9 @@ $tests['parking cameras for the mobile app'] = function () use ($parking, $files
     check($summary === [$id => ['capacity' => 23, 'free' => 3, 'processedAt' => date('Y-m-d H:i:s', strtotime($processedAt))]], 'summary ' . json_encode($summary));
     check(preg_match('/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/', $summary[$id]['processedAt']) === 1, 'time format');
 
+    check($parking->saveStatus($id, 'detectionFailed', 'fixture', 1), 'failed processing attempt');
+    check($parking->parkingCameras([$id]) === $summary, 'last successful summary remains visible');
+
     $uuid = $db->query("select frame_uuid from parking_results where camera_id = $id")->fetchColumn();
     $frame = $files->files[$uuid];
     unset($files->files[$uuid]);

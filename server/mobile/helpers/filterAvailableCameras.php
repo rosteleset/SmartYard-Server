@@ -68,6 +68,9 @@
 
             $visibleForFlats = $pathVisibleForFlats[$path];
 
+            if ($visibleForFlats === false) {
+                response(500, false, i18n("mobile.500"));
+            }
             if ($visibleForFlats === null) {
                 return null;
             }

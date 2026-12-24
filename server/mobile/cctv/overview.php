@@ -39,7 +39,10 @@
 
     if ($parking) {
         $candidates += mobile_private_camera_candidates($subscriber);
-        $parkingCameras = $parking->parkingCameras(array_keys($candidates)) ?: [];
+        $parkingCameras = $parking->parkingCameras(array_keys($candidates));
+        if ($parkingCameras === false) {
+            response(500, false, i18n("mobile.500"));
+        }
     }
 
     foreach ($candidates as $id => $camera) {

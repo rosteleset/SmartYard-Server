@@ -793,7 +793,7 @@
             /**
              * @param string nodeId
              *
-             * @return mixed
+             * @return string|null|false Restriction, null for unrestricted paths, false on lookup failure.
              */
 
             abstract function getPathVisibleForFlats($nodeId);

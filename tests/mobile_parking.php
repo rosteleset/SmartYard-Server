@@ -4,7 +4,8 @@
 if (!in_array(PHP_SAPI, ["cli", "cli-server"], true)) exit;
 
 function auth() {}
-function response($status, $data = null) {
+function i18n($key) { return $key; }
+function response($status, $data = false) {
     http_response_code($status);
     exit(json_encode($data));
 }
@@ -26,9 +27,11 @@ if (PHP_SAPI === 'cli-server') {
         $subscriber = ['subscriberId' => 43, 'flats' => []];
     }
     $postdata = json_decode(file_get_contents('php://input'), true);
-    $param = basename(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH));
+    $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+    $param = basename($path);
     $fixture = new class {
         function getFlat($id) {
+            if (isset($_GET['flatError'])) return false;
             return ['adminBlock' => isset($_GET['blocked']) && $id == 1, 'manualBlock' => false, 'autoBlock' => false, 'entrances' => [['entranceId' => $id + 10]]];
         }
         function getEntrance($id) {
@@ -50,25 +53,37 @@ if (PHP_SAPI === 'cli-server') {
             }
             return [];
         }
-        function getPathVisibleForFlats($path) { return '3-5'; }
+        function getPathVisibleForFlats($path) { return isset($_GET['pathError']) ? false : '3-5'; }
+        function mergePaths($paths) { return []; }
         function getDVRStreamURLForCam($cam) { return isset($_GET['invalid']) ? '' : 'https://dvr.test/live'; }
         function getDVRTokenForCam($cam, $id) { return "token-$id"; }
         function getDVRServerForCam($cam) { return ['type' => 'flussonic']; }
         function parkingCameras($ids) {
+            if (isset($_GET['parkingError'])) return false;
             return in_array(7, $ids) && !isset($_GET['missing'])
-                ? [7 => ['capacity' => 2, 'free' => 0, 'processedAt' => '2026-01-01 10:00:00']] : [];
+                ? [7 => ['capacity' => 2, 'free' => (int)isset($_GET['available']), 'processedAt' => '2026-01-01 10:00:00']] : [];
         }
         function parkingCamera($id) {
             $summary = $this->parkingCameras([$id])[$id] ?? null;
+            $points = [['x' => 0, 'y' => 0], ['x' => 10, 'y' => 0], ['x' => 10, 'y' => 8], ['x' => 0, 'y' => 8]];
             return $summary ? $summary + ['frameId' => 'current', 'frameWidth' => 640, 'frameHeight' => 480,
-                'areas' => [['name' => 'A', 'freeSpaces' => []]]] : null;
+                'areas' => [['name' => 'A', 'points' => $points, 'freeSpaces' => $summary['free'] ? [$points] : []]]] : null;
         }
-        function parkingFrameCamera($id) { return $id === 'current' && !isset($_GET['missing']) ? 7 : null; }
-        function getFileStream($id) { return fopen('data://text/plain,frame-' . $id, 'r'); }
+        function parkingFrameCamera($id) {
+            return $id === 'current' && !isset($_GET['missing']) ? 7 : null;
+        }
+        function getFileStream($id) {
+            if (isset($_GET['lost'])) {
+                $_GET['missing'] = true;
+                throw new RuntimeException('frame removed');
+            }
+            if (isset($_GET['storageError'])) throw new RuntimeException('storage offline');
+            return fopen('data://text/plain,frame-' . $id, 'r');
+        }
         function frameType($bytes) { return ['mime' => 'image/jpeg']; }
     };
-    $method = explode('/', parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH))[2] ?? '';
-    if (!in_array($method, ['overview', 'parking', 'parkingFrame'], true)) response(404);
+    $method = explode('/', $path)[2] ?? '';
+    if (!in_array($method, ['overview', 'parking', 'parkingFrame', 'all', 'allTree'], true)) response(404);
     require __DIR__ . "/../server/mobile/cctv/$method.php";
     exit;
 }
@@ -78,17 +93,17 @@ function check($ok, $message) {
 }
 
 function request($path, $query = '', $status = 200) {
-    global $base;
+    global $base, $pipes;
     $context = stream_context_create(['http' => [
         'method' => str_contains($path, 'parkingFrame') ? 'GET' : 'POST',
         'header' => 'Content-Type: application/json',
         'content' => $path === '/cctv/parking' ? '{"cameraId":7}' : '',
         'ignore_errors' => true,
     ]]);
-    global $pipes;
     stream_get_contents($pipes[2]);
     $body = file_get_contents("$base$path?$query", false, $context);
     check(str_contains($http_response_header[0], " $status "), "$path?$query expected $status, received $body");
+    if ($status >= 400) check($body === 'false', "expected an API error: $path?$query");
     if (str_contains($path, 'parkingFrame')) return [$body, $http_response_header];
     return json_decode($body, true, 512, JSON_THROW_ON_ERROR);
 }
@@ -107,6 +122,8 @@ try {
     [$bytes, $headers] = request($detail['frameUrl']);
     check($bytes === 'frame-current' && in_array('Cache-Control: no-store', $headers), 'private frame');
     request('/cctv/parkingFrame/old', '', 404);
+    request($detail['frameUrl'], 'lost', 404);
+    request($detail['frameUrl'], 'storageError', 500);
     foreach (['revoked', 'other', 'blocked', 'blocked&second=20&flat=1&door=11', 'number=6&second=20', 'number=6', 'disabled', 'invalid', 'missing'] as $query) {
         check(request('/cctv/overview', $query) === [], "hidden: $query");
         request('/cctv/parking', $query, 404);
@@ -114,7 +131,8 @@ try {
     }
     check(count(request('/cctv/overview', 'blocked&override')) === 1, 'custom blocking override');
     check(count(request('/cctv/overview', 'public&blocked')) === 1, 'public remains visible');
-    check(!isset(request('/cctv/overview', 'public&missing')[0]['parking']), 'ordinary city camera');
+    $ordinary = request('/cctv/overview', 'public&missing&blocked');
+    check(array_column($ordinary, 'id') === [7] && !isset($ordinary[0]['parking']), 'ordinary city camera');
     $public = request('/cctv/parking', 'public&blocked');
     [, $headers] = request($public['frameUrl'], 'public&blocked');
     check(in_array('Cache-Control: private, max-age=86400', $headers), 'public cache');
@@ -124,6 +142,22 @@ try {
         $result = request('/cctv/parking', $query);
         check(request($result['frameUrl'], $query)[0] === 'frame-current', "frame: $query");
     }
+    $available = request('/cctv/parking', 'available');
+    $summary = request('/cctv/overview', 'available')[0]['parking'];
+    check($available['processedAt'] === $summary['processedAt'] && $summary['free'] === 1, 'matching result');
+    check($available['areas'][0]['points'][2] === ['x' => 10, 'y' => 8] &&
+        $available['areas'][0]['freeSpaces'][0][3] === ['x' => 0, 'y' => 8], 'frame geometry');
+    foreach (['all', 'allTree'] as $method) {
+        $personal = request("/cctv/$method", 'revoked&flat=1');
+        $list = $method === 'all' ? $personal : $personal['cameras'];
+        check(array_column($list, 'id') === [7] && !isset($list[0]['parking']), $method);
+    }
+    foreach (['pathError', 'flatError'] as $error) {
+        request('/cctv/overview', $error, 500);
+        request('/cctv/parking', $error, 500);
+        request($detail['frameUrl'], $error, 500);
+    }
+    request('/cctv/overview', 'parkingError', 500);
     echo "Mobile parking OK\n";
 } finally {
     proc_terminate($server);

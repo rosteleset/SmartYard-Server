@@ -3,7 +3,7 @@
     $cameras = loadBackend("cameras");
     $houses = [];
 
-    require_once __DIR__ . "/../../helpers/filterAvailableCameras.php";
+    require_once __DIR__ . "/cameraAssignments.php";
 
     /**
      * Get stub url's from config
@@ -49,45 +49,9 @@
             continue;
 
         $flatDetail = $households->getFlat($flat['flatId']);
-        $flatIsBlock = $flatDetail['adminBlock'] || $flatDetail['manualBlock'] || $flatDetail['autoBlock'];
-        mobileCustomize('cctv.flatBlocked', $flatIsBlock, [
-            'subscriber' => $subscriber,
-            'flat' => $flat,
-            'flatDetail' => $flatDetail,
-            'households' => $households,
-        ]);
-        $flatIsBlock = $flatIsBlock && !isset($ignoreFlatBlock);
-
-        if (array_key_exists($houseId, $houses)) {
-            $house = &$houses[$houseId];
-
-        } else {
-            $houses[$houseId] = [];
-            $house = &$houses[$houseId];
-            $house['houseId'] = strval($houseId);
-            $house['cameras'] = $households->getCameras("houseId", $houseId);
-            $house['doors'] = [];
-            $house['flats'] = [];
-        }
-
-        $house['flats'][] = $flat['flat'];
-        $house['cameras'] = array_merge($house['cameras'], $households->getCameras("flatId", $flat['flatId']));
-
-        foreach ($flatDetail['entrances'] as $entrance) {
-            if (array_key_exists($entrance['entranceId'], $house['doors'])) {
-                continue;
-            }
-
-            $e = $households->getEntrance($entrance['entranceId']);
-            $door = [];
-
-            if ($e['cameraId']) {
-                $cam = $cameras->getCamera($e["cameraId"]);
-                mobile_append_camera_if_missing($house['cameras'], $cam);
-            }
-
-            $house['doors'][$entrance['entranceId']] = $door;
-        }
+        $flatIsBlock = mobile_camera_flat_blocked($subscriber, $flat, $flatDetail, $households) && !isset($ignoreFlatBlock);
+        $house = &$houses[$houseId];
+        mobile_add_flat_cameras($house, $flat, $flatDetail, $households, $cameras);
 
         if (isset($stub) && $stub['payment_require_url'] && $stub['service_url'] && $stub['fallback_url']) {
             $house['cameras'] = replace_url(
