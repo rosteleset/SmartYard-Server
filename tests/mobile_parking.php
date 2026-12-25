@@ -38,7 +38,7 @@ if (PHP_SAPI === 'cli-server') {
                 'entranceType' => 'entrance', 'entrance' => 'Door'];
         }
         function getCamera($id) {
-            return ['cameraId' => 7, 'common' => isset($_GET['public']), 'enabled' => !isset($_GET['disabled']),
+            return ['cameraId' => $id, 'common' => $id == 8 || isset($_GET['public']), 'enabled' => !isset($_GET['disabled']),
                 'name' => 'Court', 'lat' => 55, 'lon' => 37, 'sound' => false];
         }
         function getCameras($by, $id = null) {
@@ -56,6 +56,9 @@ if (PHP_SAPI === 'cli-server') {
             }
             if ($by === 'common' && isset($_GET['public'])) {
                 return [$this->getCamera(7)];
+            }
+            if ($by === 'common' && isset($_GET['mixed'])) {
+                return [$this->getCamera(8)];
             }
             if ($by === 'houseId' && $id == 10 && !isset($_GET['revoked'])) {
                 return [$this->getCamera(7) + ['path' => 8]];
@@ -180,6 +183,12 @@ try {
     check(count(request('/cctv/overview', 'public&blocked')) === 1, 'public remains visible');
     $ordinary = request('/cctv/overview', 'public&missing&blocked');
     check(array_column($ordinary, 'id') === [7] && !isset($ordinary[0]['parking']), 'ordinary city camera');
+    check(request('/cctv/overview', 'public&parkingError') === $ordinary, 'keep public stream on parking failure');
+    check(request('/cctv/overview', 'parkingError') === [], 'hide private camera on parking failure');
+    $mixed = request('/cctv/overview', 'mixed&parkingError');
+    check(array_column($mixed, 'id') === [8] && !array_key_exists('parking', $mixed[0]), 'only public camera on parking failure');
+    request('/cctv/parking', 'parkingError', 500);
+    request($detail['frameUrl'], 'parkingError', 500);
     $public = request('/cctv/parking', 'public&blocked');
     [, $headers] = request($public['frameUrl'], 'public&blocked');
     check(in_array('Cache-Control: private, max-age=86400', $headers), 'public cache');
@@ -206,7 +215,7 @@ try {
         check($address['address'] === 'House 10' && $address['cctv'] === 0, "keep address and exclude unverified cameras: $query");
     }
     request('/cctv/overview', 'commonError', 500);
-    foreach (['pathError', 'flatError', 'flatsError', 'parkingError', 'number=6&door=11&assignmentError=houseId',
+    foreach (['pathError', 'flatError', 'flatsError', 'number=6&door=11&assignmentError=houseId',
               'revoked&door=11&assignmentError=flatId', 'revoked&entranceError'] as $error) {
         request('/cctv/overview', $error, 500);
         request('/cctv/parking', $error, 500);

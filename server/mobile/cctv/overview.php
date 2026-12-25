@@ -5,6 +5,7 @@
      * @apiVersion 1.0.0
      * @apiDescription Закрытые камеры дома, квартиры или подъезда видны только через незаблокированную квартиру с доступом к камере
      * и только при наличии доступного результата обработки парковки.
+     * При ошибке загрузки данных парковки возвращаются только общедоступные камеры без поля parking.
      *
      * @apiGroup CCTV
      *
@@ -43,10 +44,7 @@
 
     if ($parking) {
         $candidates += mobile_private_camera_candidates($subscriber);
-        $parkingCameras = $parking->parkingCameras(array_keys($candidates));
-        if ($parkingCameras === false) {
-            response(500, false, i18n("mobile.500"));
-        }
+        $parkingCameras = $parking->parkingCameras(array_keys($candidates)) ?: [];
     }
 
     foreach ($candidates as $id => $camera) {
