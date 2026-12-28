@@ -281,7 +281,7 @@
                     "management_token": "<!-- management token --!>",
                     // For Manul, set management_username and management_password for archive ranges.
                     // Set management_url if the control API uses a different origin.
-                    // SesamePortal RBT-token authorization (sesame/flussonic only).
+                    // SesamePortal RBT-token authorization (sesame/flussonic/manul).
                     // Non-empty authbackend.url enables this mode; cron registers secrets.
                     "authbackend": {
                         "url": "",

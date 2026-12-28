@@ -6,7 +6,7 @@ Portal получает только секреты streamer при ротаци
 
 ## Настройка RBT
 
-В `backends.dvr.servers[]` для streamer типа `sesame` или `flussonic`:
+В `backends.dvr.servers[]` для streamer типа `sesame`, `flussonic` или `manul`:
 
 ```json
 {
@@ -64,6 +64,14 @@ $token = bin2hex(random_bytes(32));
 
 ```text
 https://portal.example.org/api/sesamedvr/auth
+```
+
+В Manul добавьте бэкенд `type: url` в `auth_backends` и выберите его у
+потока (`auth_backend_name`). В URL колбэка укажите `host` — адрес вашего
+Manul без схемы, порта и пути:
+
+```text
+https://portal.example.org/api/sesamedvr/auth?host=manul.example.org
 ```
 
 SesameDVR передаёт существующие параметры `host`, `name`, `token` и остальные

@@ -112,7 +112,7 @@ final class RbtAuthBackend
         $managementToken = $settings['management_token'] ?? '';
         $interval = filter_var($settings['rotation_interval'] ?? 43200, FILTER_VALIDATE_INT);
         $ttl = filter_var($settings['secret_ttl'] ?? 86400, FILTER_VALIDATE_INT);
-        if (!in_array($server['type'] ?? '', ['sesame', 'flussonic'], true)
+        if (!in_array($server['type'] ?? '', ['sesame', 'flussonic', 'manul'], true)
             || !$parts || !in_array(strtolower($parts['scheme'] ?? ''), ['http', 'https'], true)
             || empty($parts['host']) || isset($parts['user']) || isset($parts['pass']) || isset($parts['fragment'])
             || !is_string($managementToken) || $managementToken === '' || preg_match('/[\x00-\x20\x7f]/', $managementToken)

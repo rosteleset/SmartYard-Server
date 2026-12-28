@@ -196,17 +196,15 @@
             }
 
             protected function getDVRServiceTokenForCam($cam) {
-                // Implementation for a static token configured for the DVR server.
-
                 $dvrServer = $this->getDVRServerForCam($cam);
+
+                if (RbtAuthBackend::enabled($dvrServer)) {
+                    return $this->authBackendTokens()->token($dvrServer, $cam, -1);
+                }
 
                 if ($dvrServer['type'] === 'manul') {
                     // The Manul IP backend still requires a non-empty playback token.
                     return 'public';
-                }
-
-                if (RbtAuthBackend::enabled($dvrServer)) {
-                    return $this->authBackendTokens()->token($dvrServer, $cam, -1);
                 }
 
                 $result = '';
