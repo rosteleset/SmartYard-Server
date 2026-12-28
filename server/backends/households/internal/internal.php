@@ -1540,7 +1540,7 @@
                 }
                 $display = trim(implode("\n", $t));
 
-                $r = $this->db->modify("update houses_domophones set enabled = :enabled, model = :model, server = :server, url = :url, credentials = :credentials, dtmf = :dtmf, first_time = :first_time, nat = :nat, locks_are_open = :locks_are_open, comments = :comments, name = :name, display = :display, video = :video, monitoring = :monitoring, ble_enabled = :ble_enabled, ble_config = coalesce(cast(:ble_config as jsonb), case when model = :config_model then ble_config else '{}'::jsonb end), ext = :ext, concierge = :concierge, sos = :sos, tree = :tree where house_domophone_id = $domophoneId", [
+                $r = $this->db->modify("update houses_domophones set enabled = :enabled, model = :model, server = :server, url = :url, credentials = :credentials, dtmf = :dtmf, first_time = :first_time, nat = :nat, locks_are_open = :locks_are_open, comments = :comments, name = :name, display = :display, video = :video, monitoring = :monitoring, ble_enabled = coalesce(:ble_enabled, ble_enabled), ble_config = coalesce(cast(:ble_config as jsonb), case when model = :config_model then ble_config else '{}'::jsonb end), ext = :ext, concierge = :concierge, sos = :sos, tree = :tree where house_domophone_id = $domophoneId", [
                     "enabled" => (int)$enabled,
                     "model" => $model,
                     "server" => $server,
@@ -1555,7 +1555,7 @@
                     "display" => $display ?: null,
                     "video" => $video,
                     "monitoring" => $monitoring,
-                    "ble_enabled" => isset($models[$model]["ble"]) ? (int)$bleEnabled : 0,
+                    "ble_enabled" => !isset($models[$model]["ble"]) ? 0 : ($bleEnabled === null ? null : (int)$bleEnabled),
                     "ble_config" => $bleConfig === null ? null : json_encode((object)$bleConfig),
                     "config_model" => $model,
                     "ext" => json_encode($ext),
