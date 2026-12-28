@@ -200,6 +200,11 @@
 
                 $dvrServer = $this->getDVRServerForCam($cam);
 
+                if ($dvrServer['type'] === 'manul') {
+                    // The Manul IP backend still requires a non-empty playback token.
+                    return 'public';
+                }
+
                 if (RbtAuthBackend::enabled($dvrServer)) {
                     return $this->authBackendTokens()->token($dvrServer, $cam, -1);
                 }
@@ -273,8 +278,8 @@
                 $dvrStream = $cam['dvrStream'] ?? '';
                 $dvrServer = $this->getDVRServerForCam($cam);
 
-                // для Flussonic приводим URL к виду: https://host/stream_name
-                if ($dvrServer['type'] == 'flussonic' || $dvrServer['type'] == 'sesame') {
+                // The player appends the HLS playlist and token to this base URL.
+                if (in_array($dvrServer['type'], ['flussonic', 'sesame', 'manul'], true)) {
                     $parsed_url = parse_url($dvrStream);
 
                     $scheme   = isset($parsed_url['scheme']) ? $parsed_url['scheme'] . '://' : '';
@@ -667,11 +672,63 @@
                 return false;
             }
 
+            private function getManulRanges($cam, $dvr) {
+                $path = parse_url($this->getDVRStreamURLForCam($cam), PHP_URL_PATH);
+                $stream = rawurldecode(ltrim((string)$path, '/'));
+                $managementUrl = $dvr['management_url'] ?? $dvr['url'];
+                $username = $dvr['management_username'] ?? '';
+                $password = $dvr['management_password'] ?? '';
+                if ($stream === '' || $username === '' || $password === '') {
+                    return [];
+                }
+
+                $url = rtrim($managementUrl, '/') . '/api/ctrl/stream/' . rawurlencode($stream) . '/dvr/info';
+                $curl = curl_init($url);
+                if (!curl_setopt_array($curl, [
+                    CURLOPT_RETURNTRANSFER => true,
+                    CURLOPT_CONNECTTIMEOUT => 3,
+                    CURLOPT_TIMEOUT => 8,
+                    CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+                    CURLOPT_FOLLOWLOCATION => false,
+                    CURLOPT_HTTPAUTH => CURLAUTH_BASIC,
+                    CURLOPT_USERNAME => $username,
+                    CURLOPT_PASSWORD => $password,
+                ])) {
+                    curl_close($curl);
+                    return [];
+                }
+                $body = curl_exec($curl);
+                $status = curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+                curl_close($curl);
+                if ($status !== 200 || $body === false) {
+                    return [];
+                }
+
+                $response = json_decode($body, true);
+                $intervals = $response['data']['ranges'] ?? null;
+                if (($response['error_code'] ?? null) !== 0 || !is_array($intervals)) {
+                    return [];
+                }
+
+                $ranges = [];
+                foreach ($intervals as $interval) {
+                    $from = $interval['from'] ?? null;
+                    $duration = $interval['duration'] ?? null;
+                    if (is_int($from) && $from >= 0 && is_int($duration) && $duration > 0) {
+                        $ranges[] = ['from' => $from, 'duration' => $duration];
+                    }
+                }
+                return [['stream' => $stream, 'ranges' => $ranges]];
+            }
+
             /**
              * @inheritDoc
              */
             public function getRanges($cam, $subscriberId) {
                 $dvr = $this->getDVRServerForCam($cam);
+                if ($dvr['type'] === 'manul') {
+                    return $this->getManulRanges($cam, $dvr);
+                }
                 if ($dvr['type'] == 'nimble') {
                     // Nimble Server
                     $path = parse_url($cam['dvrStream'], PHP_URL_PATH);

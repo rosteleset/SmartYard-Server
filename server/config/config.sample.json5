@@ -272,13 +272,15 @@
             "servers": [
                 {
                     "title": "Local server",
-                    "type": "nimble or flussonic or sesame or trassir",
+                    "type": "nimble or flussonic or sesame or trassir or manul",
                     "url": "https://video.server.hostname:8443",
                     "token": "<!-- mediaserver security token here (only if you use it) --!>",
                     "hlsMode": "mpegts",
                     "management_ip": "127.0.0.1",
                     "management_port": "8086",
                     "management_token": "<!-- management token --!>",
+                    // For Manul, set management_username and management_password for archive ranges.
+                    // Set management_url if the control API uses a different origin.
                     // SesamePortal RBT-token authorization (sesame/flussonic only).
                     // Non-empty authbackend.url enables this mode; cron registers secrets.
                     "authbackend": {
