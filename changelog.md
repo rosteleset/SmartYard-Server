@@ -10,7 +10,20 @@
 ## devel
 
 ```diff
-
++ added Belarusian license plate formats with leading letters to the mobile API
+- fixed mobile removal of stored license plates with non-Russian formats
++ added synchronization of default FRS and LPRS stream settings with FALPRS
++ added BLE settings for Rubetek RV-3434, subscriber key management, and door opening events
+! added BLE parameters to the abstract households intercom methods (DB version 106)
++ added support for custom event service classes
++ added support for offline QR door opening through FALPRS
++ used recognition frames in face and QR door opening notifications
+- fixed event journal apartment lookup for Beward calls with prefixed SIP destinations
+- returned an empty R1 playback token when no signing secret is available
++ added Rubetek RVX-4114 camera support with ONVIF motion events and Zabbix monitoring
+- fixed Zabbix template selection for FAKE cameras
++ added private parking cameras to the mobile overview, subject to camera access permissions
++ added Manul DVR integration with archive ranges and R1 authorization
 ```
 
 ## v1.4.0

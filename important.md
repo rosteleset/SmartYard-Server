@@ -1,3 +1,28 @@
+# devel
+
+## 2026-12-14
+
+### Intercom backend contract
+
+The `households::addDomophone()` and `households::modifyDomophone()` signatures have changed:
+
+```php
+addDomophone($enabled, $model, $server, $url, $credentials, $dtmf, $nat, $comments,
+    $name, $display, $video, $monitoring, $bleEnabled, $ext, $concierge, $sos,
+    $tree = '', $bleConfig = null)
+```
+
+```php
+modifyDomophone($domophoneId, $enabled, $model, $server, $url, $credentials, $dtmf,
+    $firstTime, $nat, $locksAreOpen, $comments, $name, $display, $video, $monitoring,
+    $bleEnabled, $ext, $concierge, $sos, $tree = '', $bleConfig = null)
+```
+
+Custom backends that override these methods must update their signatures. Existing positional PHP calls
+must use the new argument order: `$bleEnabled` now precedes `$ext`.
+
+Backends that inherit the implementations from `households/internal` require no signature changes.
+
 # v1.4.0
 
 ## 2026-11-24
