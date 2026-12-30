@@ -24,6 +24,7 @@
 - fixed Zabbix template selection for FAKE cameras
 + added private parking cameras to the mobile overview, subject to camera access permissions
 + added Manul DVR integration with archive ranges and R1 authorization
+- fixed mobile event log visibility depending on flat order within the same house
 ```
 
 ## v1.4.0

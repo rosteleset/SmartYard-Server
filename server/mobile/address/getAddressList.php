@@ -58,11 +58,15 @@
         $flatDetail = $households->getFlat($flat['flatId']);
         if ($newHouse) {
             $house['address'] = $flat['house']['houseFull'];
+        }
+
+        $flat_plog = $flatDetail['plog'] ?? null;
+        if ($plog && $flatDetail && $flat_plog != plog::ACCESS_RESTRICTED_BY_ADMIN) {
             $is_owner = ((int)$flat['role'] == 0);
-            $flat_plog = $flatDetail['plog'] ?? null;
-            $has_plog = $plog && ($flat_plog == plog::ACCESS_ALL || $flat_plog == plog::ACCESS_OWNER_ONLY && $is_owner);
-            if ($plog && $flatDetail && $flat_plog != plog::ACCESS_RESTRICTED_BY_ADMIN) {
-                $house['hasPlog'] = $has_plog ? 't' : 'f';
+            if ($flat_plog == plog::ACCESS_ALL || ($flat_plog == plog::ACCESS_OWNER_ONLY && $is_owner)) {
+                $house['hasPlog'] = 't';
+            } elseif ($newHouse) {
+                $house['hasPlog'] = 'f';
             }
         }
 
